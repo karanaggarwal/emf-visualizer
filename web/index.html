@@ -1,0 +1,1106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMF Visualizer</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface-0: #f4f3f0;
+  --surface-1: #fcfcfb;
+  --surface-2: #f0efec;
+  --border: #e2e1dc;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #7a7974;
+  --grid: #e8e7e2;
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --warning: #fab219;
+  --good: #0ca30c;
+  --critical: #d03b3b;
+  --seq-lo: #cde2fb;
+  --seq-hi: #0d366b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface-0: #121211;
+    --surface-1: #1a1a19;
+    --surface-2: #242422;
+    --border: #2f2f2c;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --text-muted: #8d8c85;
+    --grid: #2a2a27;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --seq-lo: #104281;
+    --seq-hi: #cde2fb;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+  font: 14px/1.45 system-ui, -apple-system, "SF Pro Text", sans-serif; }
+.num { font-variant-numeric: tabular-nums; }
+header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--surface-1);
+  position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+header .meta { color: var(--text-muted); font-size: 12px; }
+.spacer { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary);
+  padding: 3px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-1); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); display: inline-block; }
+.pill.ok i { background: var(--good); }
+.pill.warn i { background: var(--warning); }
+.pill.bad i { background: var(--critical); }
+button, select, input[type=number] { font: inherit; font-size: 13px; color: var(--text-primary);
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; }
+button { cursor: pointer; }
+button:hover { background: var(--surface-2); }
+button.active { border-color: var(--series-1); color: var(--series-1); }
+input[type=number] { width: 56px; padding: 5px 6px; }
+main { padding: 20px 24px 48px; display: grid; gap: 20px; max-width: 1500px; margin: 0 auto; }
+.banner { padding: 10px 14px; border-radius: 9px; border: 1px solid var(--border);
+  background: var(--surface-1); color: var(--text-secondary); font-size: 13px; display: none; }
+.banner b { color: var(--text-primary); }
+.banner .icon { color: var(--warning); margin-right: 6px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.tile .k { font-size: 12px; color: var(--text-secondary); }
+.tile .v { font-size: 30px; font-weight: 640; letter-spacing: -0.02em; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .v small { font-size: 14px; font-weight: 500; color: var(--text-secondary); margin-left: 3px; }
+.tile .s { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+.card h2 { font-size: 14px; margin: 0; font-weight: 620; }
+.card .sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.card-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.card-head .controls { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; }
+svg { display: block; overflow: visible; }
+svg text { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 2px; vertical-align: middle; margin-right: 6px; background: var(--c); }
+#tip { position: fixed; pointer-events: none; z-index: 20; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.18);
+  display: none; max-width: 300px; }
+#tip .t { color: var(--text-muted); margin-bottom: 3px; }
+#tip .row { display: flex; gap: 10px; justify-content: space-between; }
+#tip .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; background: var(--c); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 550; font-size: 12px; color: var(--text-secondary); padding: 6px 8px;
+  border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; white-space: nowrap; }
+th.r, td.r { text-align: right; }
+td { padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+td.name { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+tr.src { cursor: pointer; }
+tr.src:hover td { background: var(--surface-2); }
+tr.src.sel td { background: color-mix(in srgb, var(--series-3) 14%, transparent); }
+tr.src.stale td { color: var(--text-muted); }
+.tablewrap { overflow-x: auto; }
+.tablewrap table { font-size: 12.5px; }
+.tablewrap th, .tablewrap > table > tbody > tr.src > td { padding: 6px 7px; }
+.dwrap { position: sticky; left: 18px; width: calc(var(--ww, 100%) - 36px); }
+td.id { font: 11px ui-monospace, SFMono-Regular, monospace; color: var(--text-secondary); }
+td .muted, .muted { color: var(--text-muted); }
+tr.detail > td { background: var(--surface-2); padding: 16px 18px 18px; white-space: normal; border-bottom: 1px solid var(--border); }
+.dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px 28px; }
+.dsec h4 { margin: 0 0 6px; font-size: 12px; font-weight: 620; color: var(--text-primary); }
+.dsec .note { font-size: 11.5px; color: var(--text-muted); margin-top: 6px; line-height: 1.45; }
+dl.kv { display: grid; grid-template-columns: minmax(120px, 42%) 1fr; gap: 3px 12px; margin: 0; font-size: 12px; }
+dl.kv dt { color: var(--text-muted); }
+dl.kv dd { margin: 0; color: var(--text-primary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.mono { font: 11.5px/1.5 ui-monospace, SFMono-Regular, monospace; }
+.rawbox { margin-top: 14px; }
+.rawbox summary { cursor: pointer; font-size: 12px; color: var(--text-secondary); margin: 6px 0; }
+.rawbox table { font-size: 11.5px; }
+.rawbox td { white-space: normal; vertical-align: top; padding: 3px 8px; border-bottom: 1px solid var(--border); }
+.rawbox pre { margin: 0; padding: 10px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; overflow-x: auto; max-height: 260px; }
+.chiplist span { display: inline-block; font-size: 11px; padding: 1px 7px; margin: 0 4px 3px 0; border-radius: 5px; background: var(--surface-1); border: 1px solid var(--border); color: var(--text-secondary); }
+.kind { font-size: 11px; padding: 1px 7px; border-radius: 5px; background: var(--surface-2); color: var(--text-secondary); }
+.bar { display: inline-block; height: 6px; border-radius: 3px; background: var(--text-secondary); vertical-align: middle; margin-right: 8px; opacity: .55; }
+.chips { display: flex; gap: 6px; }
+.map-wrap { display: flex; flex-direction: column; gap: 8px; }
+.grad { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--seq-lo), var(--seq-hi)); width: 160px; }
+.gradrow { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-muted); }
+.help { font-size: 12px; color: var(--text-muted); }
+kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); }
+footer { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+footer b { color: var(--text-secondary); font-weight: 600; }
+.tile .v { font-size: 24px; }
+.tile .v .pairsep { color: var(--text-muted); font-weight: 400; margin: 0 8px; }
+.pair2 { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: 1.2; vertical-align: middle; }
+.pair2 b { font-weight: 500; }
+.pair2 i { font-style: normal; font-size: 11px; color: var(--text-muted); }
+.unitbox { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+#scale svg text.lbl { fill: var(--text-secondary); }
+#scale svg text.val { fill: var(--text-primary); font-weight: 600; }
+@media (max-width: 640px) {
+  .tiles { grid-template-columns: 1fr !important; }
+  header { flex-wrap: wrap; gap: 6px; position: static !important; }
+  main { padding: 10px !important; }
+  .card { padding: 12px !important; }
+  .card-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .controls { flex-wrap: wrap; }
+  footer { font-size: 12px; }
+}
+@media (max-width: 1000px) { .tiles { grid-template-columns: repeat(2, minmax(0,1fr)); } .two { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>EMF Visualizer</h1>
+  <span class="meta num" id="meta">connecting…</span>
+  <span class="pill" id="p-wifi"><i></i>Wi-Fi</span>
+  <span class="pill" id="p-bluetooth"><i></i>Bluetooth</span>
+  <span class="pill" id="p-location"><i></i>Network names</span>
+  <span class="pill" id="p-cell" style="display:none"><i></i>Cell</span>
+  <span class="pill" id="p-gnss" style="display:none"><i></i>GNSS</span>
+  <span class="pill" id="p-mag" style="display:none"><i></i>Magnetometer</span>
+  <span class="spacer"></span>
+  <span class="unitbox" title="Max: connected network logged on every change (up to 10/s), Bluetooth up to 10/s per device. Normal: 2/s and 1/s. Battery saver: 1/s and one per 5 s. Readings of all Wi-Fi networks come from the macOS scan cache, which refreshes every ~2–14 s; every refresh is logged in every mode.">Scan speed
+    <select id="mode"><option value="max">Max</option><option value="normal">Normal</option><option value="saver">Battery saver</option></select>
+  </span>
+  <span class="unitbox">Charts in
+    <select id="unit" title="Show received power (dBm) or estimated power density (µW/m²), the unit RF meters use">
+      <option value="uw">µW/m² (estimated)</option><option value="dbm">dBm (received)</option>
+    </select>
+    <span title="Gain of this device's antenna. Laptop and phone antennas are usually lossy (negative dBi), which makes the true field higher than the estimate.">Antenna</span>
+    <input type="number" id="gain" step="1" min="-20" max="10"> dBi
+  </span>
+  <select id="session" title="Load a recorded session"></select>
+  <button id="openfile" title="Open an .ndjson log (Mac or Android)">Open file…</button>
+  <input type="file" id="file" accept=".ndjson,.json,.txt" hidden>
+  <button id="pause">Pause view</button>
+  <button id="resetmax">Reset max</button>
+  <button id="csv">Export CSV</button>
+</header>
+
+<main>
+  <div class="banner" id="loc-banner"><span class="icon">▲</span><b>Wi-Fi names and IDs are hidden.</b>
+    macOS only reveals them to apps with Location access. Open <b>System Settings › Privacy &amp; Security › Location Services</b> and turn on <b>EMF Probe</b>.
+    Until then, networks are told apart by band and channel, which can merge two networks on the same channel.</div>
+  <div class="banner" id="past-banner"></div>
+
+  <section class="tiles">
+    <div class="tile"><div class="k">Total received power</div><div class="v num" id="t-total">–</div><div class="s num" id="t-total-s">all decodable sources, summed</div></div>
+    <div class="tile"><div class="k">Connected Wi-Fi</div><div class="v num" id="t-link">–</div><div class="s num" id="t-link-s">not connected</div></div>
+    <div class="tile"><div class="k">Strongest source</div><div class="v num" id="t-top">–</div><div class="s" id="t-top-s">–</div></div>
+    <div class="tile"><div class="k">Sources heard, last 30 s</div><div class="v num" id="t-count">–</div><div class="s num" id="t-count-s">–</div></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div><h2>Where this sits</h2><div class="sub">Estimated total power density on a log scale (each tick is 100×), next to a precautionary guide and the legal public exposure limit.</div></div>
+    </div>
+    <div id="scale"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div><h2>Signal over time</h2><div class="sub" id="ts-sub">Received strength in dBm. Higher is stronger; every +10 dB is 10× more power.</div></div>
+      <div class="controls">
+        <div class="legend" id="ts-legend"></div>
+        <select id="win"><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option></select>
+      </div>
+    </div>
+    <div id="ts"></div>
+  </section>
+
+  <section class="two">
+    <div class="card">
+      <div class="card-head">
+        <div><h2>Position map</h2><div class="sub">Click the cell you are standing in, or move with the <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> keys. Samples are tagged with that cell.</div></div>
+        <div class="controls">
+          <select id="metric"></select>
+          <select id="agg"><option value="max">Max</option><option value="mean">Mean</option></select>
+          <input type="number" id="cols" min="2" max="40" title="Columns"> × <input type="number" id="rows" min="2" max="40" title="Rows">
+          <button id="untag">Stop tagging</button>
+        </div>
+      </div>
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="gradrow"><span id="g-lo" class="num">weak</span><div class="grad"></div><span id="g-hi" class="num">strong</span>
+          <span class="spacer"></span><span id="pos-label" class="num">Not tagging. Click a cell to start.</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <div><h2>Wi-Fi spectrum</h2><div class="sub">Each shape is one network across its channel width, from the latest scan. Height is received dBm.</div></div>
+      </div>
+      <div id="spec"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div><h2>Every source</h2><div class="sub">Click a row to plot it over time and map it by position.</div></div>
+      <div class="controls chips" id="chips">
+        <button data-k="all" class="active">All</button><button data-k="wifi">Wi-Fi</button><button data-k="ble">Bluetooth LE</button><button data-k="bt_classic">Bluetooth</button><button data-k="wifi_link">Link</button><button data-k="cell">Cell</button><button data-k="gnss">GNSS</button>
+      </div>
+    </div>
+    <div class="tablewrap"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
+    <div class="help" id="more"></div>
+  </section>
+
+  <section class="card" id="auxcard" style="display:none">
+    <div class="card-head"><div><h2>Other sensors</h2><div class="sub">Readings that aren't RF power, so they stay out of the totals. Magnetic field in µT: Earth's own field is about 25–65 µT; nearby steel, magnets and motors shift it. "Variation" rises near strong AC sources but the sensor is too slow to measure 50/60 Hz properly. GNSS AGC is the satellite receiver's gain per band: it drops when there's more RF energy in that band.</div></div></div>
+    <div class="tablewrap" id="aux"></div>
+  </section>
+
+  <footer>
+    <b>How to read this.</b> dBm is received power on a log scale: −30 dBm = 1 µW, which means you are right next to a transmitter. −67 dBm is a solid Wi-Fi signal and −90 dBm is close to the noise floor.
+    <b>Total received power</b> sums the latest reading from each source the radios can decode (Wi-Fi networks, BLE and Bluetooth devices, and on Android also cell towers). It is the closest thing here to an EMF meter, but it misses anything the chips can't decode
+    (on a Mac that includes cellular; everywhere it includes microwave ovens, DECT, radar, broadcast, and your own phone's transmissions) and it isn't calibrated. Orientation and your body can shift readings by 10–20 dB, so compare readings from the same device and keep the same grip.
+    Bluetooth LE devices change their IDs every ~15 minutes for privacy, so one device can show up as several rows.<br>
+    <b>µW/m² is an estimate.</b> Each reading is converted with the far-field antenna formula S = P · 4π / (G · λ²), using that signal's frequency and the antenna gain set in the header (0 dBi means an ideal antenna).
+    Real laptop and phone antennas lose a few dB, so the true field is usually somewhat higher than shown. Expect ±10 dB or more. RF meters like the Safe and Sound Pro2 measure all signals between about 200 MHz and 8 GHz with a calibrated antenna and a peak detector, so they read higher than this.
+    Both the building-biology guide (SBM-2015, precautionary, intended for peak readings) and the ICNIRP 2020 public limit (10 W/m² = 10,000,000 µW/m² for 2–300 GHz) are shown for reference only.
+  </footer>
+</main>
+<div id="tip"></div>
+
+<script>
+"use strict";
+// ---------- state ----------
+const STALE = { wifi: 30, ble: 8, bt_classic: 4, wifi_link: 3, cell: 25, gnss: 10 };   // seconds before a source drops out of "now"
+const KIND_LABEL = { wifi: "Wi-Fi", ble: "BLE", bt_classic: "BT", wifi_link: "Link", cell: "Cell", gnss: "GNSS" };
+const HISTORY = 1800;
+const S = {
+  sources: new Map(), samples: [], total: { series: [], max: -Infinity, last: null, cells: new Map() },
+  pos: null, info: null, nextTick: 0, lastT: 0, selected: null, filter: "all",
+  sort: { key: "last", dir: -1 }, paused: false, viewingPast: false, dirty: true,
+  cols: +(localStorage.emfCols || 12), rows: +(localStorage.emfRows || 8),
+  metric: "total", agg: "max", win: 300, status: {},
+  unit: localStorage.emfUnit || "uw", gainDbi: +(localStorage.emfGain || 0),
+  totalD: { series: [], max: -Infinity, last: null, cells: new Map() },  // 10·log10(µW/m²) at 0 dBi
+};
+// ---------- units ----------
+// Far-field: S [W/m²] = P [W] · 4π / (G · λ²). In log form this is a constant offset per frequency:
+// 10·log10(S in µW/m²) = dBm + 30 + 10·log10(4π/λ²) − G[dBi].
+const C_LIGHT = 299792458;
+const offRaw = (fMHz) => 30 + 10 * Math.log10(4 * Math.PI / Math.pow(C_LIGHT / ((fMHz || 2440) * 1e6), 2));
+const sOff = (src) => S.unit === "uw" ? offRaw(src.freq) - S.gainDbi : 0;   // add to a source's dBm values
+const tOff = () => S.unit === "uw" ? -S.gainDbi : 0;                        // add to the total series
+const T = () => S.unit === "uw" ? S.totalD : S.total;
+const unitLabel = () => S.unit === "uw" ? "µW/m²" : "dBm";
+function fmtUW(v, short) {
+  if (!isFinite(v)) return "–";
+  if (v >= 1e6) return +(v / 1e6).toPrecision(2) + "M";
+  if (v >= 1e3) return short ? +(v / 1e3).toPrecision(2) + "k" : Math.round(v).toLocaleString();
+  if (v >= 100) return v.toFixed(0);
+  if (v >= 1) return v.toPrecision(short ? 2 : 3);
+  if (v >= 0.001) return v.toPrecision(2);
+  return v.toExponential(0);
+}
+// x is in display log units: dBm, or 10·log10(µW/m²)
+// Both units together. dBm is the raw reading; µW/m² is derived from it per frequency.
+const uwOf = (freq, d) => Math.pow(10, (d + offRaw(freq) - S.gainDbi) / 10);
+const dbmT = (d, dec = 0) => (d == null || !isFinite(d)) ? "–" : `${fmt(d, dec)} dBm`;
+const bothSrc = (src, d, dec = 0) => (d == null || !isFinite(d)) ? "–" : `${fmt(d, dec)} dBm · ${fmtUW(uwOf(src.freq, d))} µW/m²`;
+const bothTot = (d, dens, dec = 1) => (d == null || !isFinite(d)) ? "–" : `${fmt(d, dec)} dBm · ${fmtUW(Math.pow(10, (dens - S.gainDbi) / 10))} µW/m²`;
+const oneSrc = (src, d, dec = 0) => (d == null || !isFinite(d)) ? "–" : S.unit === "uw" ? `${fmtUW(uwOf(src.freq, d))} µW/m²` : `${fmt(d, dec)} dBm`;
+const oneTot = (d, dens, dec = 1) => (d == null || !isFinite(d)) ? "–" : S.unit === "uw" ? `${fmtUW(Math.pow(10, (dens - S.gainDbi) / 10))} µW/m²` : `${fmt(d, dec)} dBm`;
+const pairHTML = (d, uwv, dec = 0) => `<span>${fmt(d, dec)}<small>dBm</small></span><span class="pairsep">·</span><span>${fmtUW(uwv)}<small>µW/m²</small></span>`;
+const fmtV = (x, short, d = 0) => (x == null || !isFinite(x)) ? "–" : S.unit === "uw" ? fmtUW(Math.pow(10, x / 10), short) : fmt(x, d);
+const $ = (id) => document.getElementById(id);
+const mw = (dbm) => Math.pow(10, dbm / 10);
+const toDbm = (m) => 10 * Math.log10(m);
+const fmt = (v, d = 0) => (v == null || !isFinite(v)) ? "–" : v.toFixed(d).replace("-", "−");
+function fmtPower(dbm) {
+  const w = mw(dbm) / 1000; // watts
+  const units = [[1e-3, "mW"], [1e-6, "µW"], [1e-9, "nW"], [1e-12, "pW"], [1e-15, "fW"]];
+  for (const [f, u] of units) if (w >= f) return (w / f).toPrecision(2) + " " + u;
+  return (w / 1e-15).toPrecision(2) + " fW";
+}
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ---------- ingest ----------
+function reset() {
+  S.meta = new Map(); S.aux = new Map();
+  S.sources.clear(); S.samples = []; S.total = { series: [], max: -Infinity, last: null, cells: new Map() };
+  S.totalD = { series: [], max: -Infinity, last: null, cells: new Map() };
+  S.nextTick = 0; S.lastT = 0; S.dirty = true;
+}
+function cellKey(p) { return p && p.x != null ? p.x + "," + p.y : null; }
+function addCell(map, key, v) {
+  let c = map.get(key);
+  if (!c) map.set(key, c = { max: -Infinity, sum: 0, n: 0 });
+  if (v > c.max) c.max = v; c.sum += v; c.n++;
+}
+function ingest(s) {
+  if (s.kind === "meta") {  // decoded beacon / advertisement / device details, keyed like the source
+    S.meta.set((s.device || "?") + "|" + s.for + "|" + s.id, Object.assign({ _t: s.t }, s.data));
+    return;
+  }
+  if (typeof s.t === "number" && typeof s.dbm !== "number" && typeof s.value === "number") { ingestAux(s); return; }
+  if (typeof s.t !== "number" || typeof s.dbm !== "number") return;
+  S.samples.push(s);
+  if (!S.nextTick || s.t - S.nextTick > 30) S.nextTick = Math.ceil(s.t);
+  while (s.t >= S.nextTick) { tick(S.nextTick, s.pos); S.nextTick += 1; }
+  S.lastT = Math.max(S.lastT, s.t);
+  const key = (s.device || "?") + "|" + s.kind + "|" + s.id;
+  let src = S.sources.get(key);
+  if (!src) {
+    src = { key, kind: s.kind, id: s.id, device: s.device, max: -Infinity, min: Infinity, sum: 0, n: 0,
+            series: [], cells: new Map(), firstT: s.t };
+    S.sources.set(key, src);
+  }
+  src.label = s.label || s.id; src.band = s.band; src.channel = s.channel; src.freq = s.freq_mhz;
+  src.width = s.width_mhz; src.vendor = s.vendor; src.noise = s.noise_dbm; src.rate = s.tx_rate_mbps;
+  src.primary = s.primary_freq_mhz; src.stations = s.bss_stations; src.util = s.bss_util_pct;
+  src.txp = s.tx_power_dbm; src.rel = s.rssi_vs_golden_range_db; src.raw = s;
+  src.last = s.dbm; src.lastT = s.t;
+  if (s.dbm > src.max) src.max = s.dbm;
+  if (s.dbm < src.min) src.min = s.dbm;
+  src.sum += s.dbm; src.sumsq = (src.sumsq || 0) + s.dbm * s.dbm; src.n++;
+  src.lin = (src.lin || 0) + Math.pow(10, s.dbm / 10);   // mW, for the power-averaged mean
+  src.series.push([s.t, s.dbm]);
+  if (src.series.length > 4000 || src.series[0][0] < s.t - HISTORY - 60) src.series = src.series.filter((p) => p[0] >= s.t - HISTORY);
+  const ck = cellKey(s.pos);
+  if (ck) addCell(src.cells, ck, s.dbm);
+  S.dirty = true;
+}
+// Readings that are not RF power (magnetometer µT, GNSS receiver gain): kept apart from the totals.
+function ingestAux(s) {
+  const key = (s.device || "?") + "|" + s.kind + "|" + s.id;
+  let a = S.aux.get(key);
+  if (!a) S.aux.set(key, a = { key, kind: s.kind, label: s.label || s.id, unit: s.unit || "", max: -Infinity, min: Infinity, sum: 0, n: 0, series: [], cells: new Map() });
+  a.last = s.value; a.lastT = s.t; a.raw = s; a.note = s.note;
+  a.max = Math.max(a.max, s.max_ut ?? s.value); a.min = Math.min(a.min, s.min_ut ?? s.value); a.sum += s.value; a.n++;
+  a.series.push([s.t, s.value]); if (a.series.length > 4000) a.series.splice(0, 1000);
+  const ck = cellKey(s.pos); if (ck) addCell(a.cells, ck, s.value);
+  S.lastT = Math.max(S.lastT, s.t); S.dirty = true;
+}
+// Once per second of sample time: sum the latest reading of every fresh source.
+// The connected link is skipped because the scan already includes that network.
+// Power density is summed separately because sources sit at different frequencies.
+function tick(t, pos) {
+  let m = 0, dens = 0, n = 0;
+  for (const src of S.sources.values()) {
+    if (src.kind === "wifi_link") continue;
+    if (t - src.lastT <= (STALE[src.kind] || 10)) { m += mw(src.last); dens += mw(src.last + offRaw(src.freq)); n++; }
+  }
+  if (!n) return;
+  const ck = cellKey(pos);
+  for (const [agg, v] of [[S.total, toDbm(m)], [S.totalD, toDbm(dens)]]) {
+    agg.series.push([t, v]);
+    if (agg.series.length > HISTORY + 120) agg.series.splice(0, agg.series.length - HISTORY);
+    agg.last = v; agg.lastT = t;
+    if (v > agg.max) agg.max = v;
+    if (ck) addCell(agg.cells, ck, v);
+  }
+}
+function parseNdjson(text) {
+  const out = [];
+  for (const line of text.split("\n")) { if (!line.trim()) continue; try { out.push(JSON.parse(line)); } catch (_) {} }
+  out.sort((a, b) => a.t - b.t);
+  return out;
+}
+
+// ---------- live connection ----------
+let es = null, buffered = [], loading = false;
+async function startLive() {
+  S.viewingPast = false; $("past-banner").style.display = "none";
+  reset(); buffered = []; loading = true;
+  if (es) es.close();
+  es = new EventSource("/events");
+  es.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.kind === "hello") { applyInfo(m.info); return; }
+    if (m.kind === "status") { Object.assign(S.status, m.status); if (m.status.mode) $("mode").value = m.status.mode; renderStatus(); return; }
+    if (m.kind === "pos") { S.pos = m.pos; S.dirty = true; return; }
+    if (S.viewingPast) return;
+    if (loading) buffered.push(m); else ingest(m);
+  };
+  es.onerror = () => { $("meta").textContent = "disconnected from EMFProbe, retrying…"; };
+  try {
+    applyInfo(await (await fetch("/api/info")).json());
+    $("meta").textContent = "loading this session's log…";
+    const text = await (await fetch("/api/log")).text();
+    for (const s of parseNdjson(text)) ingest(s);
+  } catch (e) { console.warn(e); }
+  const lastT = S.lastT;
+  for (const s of buffered) if (s.t > lastT) ingest(s);
+  buffered = []; loading = false;
+  loadSessions();
+}
+function applyInfo(info) {
+  S.info = info; S.status = Object.assign({}, info.status); S.pos = info.pos || null;
+  if (info.mode) $("mode").value = info.mode;
+  renderStatus(); S.dirty = true;
+}
+async function loadSessions() {
+  try {
+    const list = await (await fetch("/api/sessions")).json();
+    const sel = $("session");
+    sel.innerHTML = list.map((f) => `<option value="${f.name}" ${f.current ? "selected" : ""}>${f.current ? "● Live: " : ""}${f.name.replace("session-", "").replace(".ndjson", "")} · ${(f.bytes / 1024).toFixed(0)} KB</option>`).join("");
+  } catch (_) {}
+}
+async function viewPast(name, text) {
+  S.viewingPast = true; reset();
+  if (text == null) text = await (await fetch("/api/log?name=" + encodeURIComponent(name))).text();
+  const rows = parseNdjson(text);
+  for (const s of rows) ingest(s);
+  const b = $("past-banner");
+  b.innerHTML = `<b>Viewing a recording:</b> ${name} · ${rows.length.toLocaleString()} samples. <button id="golive">Back to live</button>`;
+  b.style.display = "block";
+  $("golive").onclick = startLive;
+}
+async function setPos(p) {
+  S.pos = p; S.dirty = true;
+  if (S.viewingPast) return;
+  try { await fetch("/api/pos", { method: "POST", body: JSON.stringify(p || {}) }); } catch (_) {}
+}
+
+// ---------- tooltip ----------
+const tip = $("tip");
+function showTip(e, html) {
+  tip.innerHTML = html; tip.style.display = "block";
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function hideTip() { tip.style.display = "none"; }
+
+// ---------- render ----------
+let LOC_BANNER_MAC;
+function renderStatus() {
+  LOC_BANNER_MAC ??= $("loc-banner").innerHTML;
+  const st = S.status || {};
+  const set = (k, label, map) => {
+    const v = st[k] || "unknown"; const el = $("p-" + k);
+    const [cls, text] = map(v);
+    el.className = "pill " + cls; el.innerHTML = `<i></i>${label}: ${text}`;
+  };
+  set("wifi", "Wi-Fi", (v) => v === "ok" ? ["ok", "scanning"] : v === "scan retrying" ? ["warn", "retrying scan"]
+    : v === "location off" ? ["bad", "needs Location"] : v === "throttled" ? ["warn", "4 scans / 2 min (turn off Wi-Fi scan throttling in Developer options)"] : ["bad", v]);
+  for (const [k, label] of [["cell", "Cell"], ["gnss", "GNSS"], ["mag", "Magnetometer"]]) {
+    $("p-" + k).style.display = st[k] ? "" : "none";
+    if (st[k]) set(k, label, (v) => v === "ok" ? ["ok", "reading"] : v === "starting" ? ["warn", "waiting for satellites"] : v === "location off" ? ["bad", "needs Location"] : ["warn", v]);
+  }
+  set("bluetooth", "Bluetooth", (v) => v === "ok" ? ["ok", "scanning"] : v === "location off" ? ["bad", "needs Location"] : v === "waiting" || v === "unknown" ? ["warn", v] : ["bad", v]);
+  const android = S.info?.device === "android";
+  if (android) set("location", "Location", (v) => v === "ok" ? ["ok", "on"] : ["bad", "off"]);
+  else set("location", "Network names", (v) => v === "ok" ? ["ok", "visible"] : ["warn", v === "asking" ? "waiting for permission" : "hidden"]);
+  $("loc-banner").innerHTML = android
+    ? `<span class="icon">▲</span><b>Location is off.</b> Android withholds Wi-Fi scans, Bluetooth devices and satellites from every app while it's off.
+       Swipe down and turn on <b>Location</b> in Quick Settings; recording picks them up within a few seconds.`
+    : LOC_BANNER_MAC;
+  $("loc-banner").style.display = (st.location && st.location !== "ok" && !S.viewingPast) ? "block" : "none";
+}
+
+function freshSources(now, within) { return [...S.sources.values()].filter((s) => now - s.lastT <= within); }
+
+function renderTiles() {
+  const now = S.lastT;
+  const Tt = T(), to = tOff(), u = unitLabel();
+  if (Tt.last != null) {
+    $("t-total").innerHTML = pairHTML(S.total.last, Math.pow(10, (S.totalD.last - S.gainDbi) / 10), 1);
+    $("t-total-s").textContent = `max ${oneTot(S.total.max, S.totalD.max)} · ≈ ${fmtPower(S.total.last)} received`;
+  }
+  const links = [...S.sources.values()].filter((s) => s.kind === "wifi_link").sort((a, b) => b.lastT - a.lastT);
+  const L = links[0];
+  if (L && now - L.lastT < 5) {
+    $("t-link").innerHTML = pairHTML(L.last, uwOf(L.freq, L.last));
+    const snr = L.noise ? L.last - L.noise : null;
+    $("t-link-s").textContent = `max ${oneSrc(L, L.max)} · noise ${fmt(L.noise)} · SNR ${fmt(snr)} dB · ${fmt(L.rate)} Mbps · ch ${L.channel} ${L.band}`;
+  } else { $("t-link").textContent = "–"; $("t-link-s").textContent = "not connected"; }
+  const fresh = freshSources(now, 30);
+  const top = fresh.filter((s) => s.kind !== "wifi_link" && now - s.lastT <= (STALE[s.kind] || 10)).sort((a, b) => (b.last + sOff(b)) - (a.last + sOff(a)))[0];
+  if (top) { $("t-top").innerHTML = pairHTML(top.last, uwOf(top.freq, top.last)); $("t-top-s").textContent = `${KIND_LABEL[top.kind]} · ${top.label}`; }
+  const c = (k) => fresh.filter((s) => s.kind === k).length;
+  $("t-count").innerHTML = `${fresh.filter((s) => s.kind !== "wifi_link").length}`;
+  $("t-count-s").textContent = [[c("wifi"), "Wi-Fi networks"], [c("ble"), "BLE"], [c("bt_classic"), "Bluetooth"], [c("cell"), "cells"], [c("gnss"), "satellites"]]
+    .filter(([n], i) => n || i < 2).map(([n, l]) => `${n} ${l}`).join(" · ");
+  const span = S.samples.length ? S.lastT - S.samples[0].t : 0;
+  $("meta").textContent = `${S.samples.length.toLocaleString()} samples · ${Math.floor(span / 60)}m ${Math.floor(span % 60)}s` +
+    (S.info && !S.viewingPast ? ` · logging to logs/${S.info.logFile}` : "");
+}
+
+function niceTicks(lo, hi, step) { const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v); return out; }
+function clock(t) { const d = new Date(t * 1000); return d.toTimeString().slice(0, 8); }
+
+function renderTS() {
+  const el = $("ts"); const W = el.clientWidth; const H = 240;
+  const m = { l: 44, r: 120, t: 10, b: 24 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const t1 = S.lastT || Date.now() / 1000, t0 = t1 - S.win;
+  const series = [{ name: S.unit === "uw" ? "Total density" : "Total received", c: "--series-1", pts: T().series, o: tOff(), total: true }];
+  const links = [...S.sources.values()].filter((s) => s.kind === "wifi_link").sort((a, b) => b.lastT - a.lastT);
+  if (links[0]) series.push({ name: "Connected Wi-Fi", c: "--series-2", pts: links[0].series, o: sOff(links[0]), src: links[0] });
+  const sel = S.selected && S.sources.get(S.selected);
+  if (sel) series.push({ name: sel.label, c: "--series-3", pts: sel.series, o: sOff(sel), src: sel });
+  const vis = series.map((s) => ({ ...s, pts: s.pts.filter((p) => p[0] >= t0 - 2).map((p) => [p[0], p[1] + s.o]) }));
+  $("ts-sub").textContent = S.unit === "uw"
+    ? "Estimated power density in µW/m², log scale: each gridline is 10× the one below. Higher is stronger."
+    : "Received strength in dBm. Higher is stronger; every +10 dB is 10× more power.";
+  let lo = Infinity, hi = -Infinity;
+  for (const s of vis) for (const p of s.pts) { if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }
+  if (!isFinite(lo)) { lo = S.unit === "uw" ? -20 : -100; hi = S.unit === "uw" ? 40 : -20; }
+  lo = Math.floor((lo - 3) / 10) * 10; hi = Math.ceil((hi + 3) / 10) * 10;
+  const x = (t) => m.l + (t - t0) / (t1 - t0) * iw;
+  const y = (v) => m.t + (hi - v) / (hi - lo) * ih;
+  let g = "";
+  for (const v of niceTicks(lo, hi, 10)) g += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${fmtV(v, true)}</text>`;
+  const step = S.win <= 60 ? 15 : S.win <= 300 ? 60 : 180;
+  for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) g += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${clock(t)}</text>`;
+  let paths = "", labels = [];
+  for (const s of vis) {
+    if (!s.pts.length) continue;
+    let d = "", prev = null;
+    for (const p of s.pts) {
+      const gap = prev && p[0] - prev[0] > 15;  // break the line across gaps
+      d += (d && !gap ? "L" : "M") + x(Math.max(p[0], t0)).toFixed(1) + "," + y(p[1]).toFixed(1);
+      prev = p;
+    }
+    paths += `<path d="${d}" fill="none" stroke="var(${s.c})" stroke-width="2" stroke-linejoin="round"/>`;
+    const lp = s.pts[s.pts.length - 1];
+    if (t1 - lp[0] < 20) labels.push({ y: y(lp[1]), x: x(lp[0]), s, v: lp[1] });
+  }
+  // direct labels at line ends, nudged apart
+  labels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 14) labels[i].y = labels[i - 1].y + 14;
+  let lab = "";
+  for (const L of labels) {
+    const nm = L.s.name.length > 16 ? L.s.name.slice(0, 15) + "…" : L.s.name;
+    lab += `<circle cx="${L.x}" cy="${y(L.v)}" r="4" fill="var(${L.s.c})" stroke="var(--surface-1)" stroke-width="2"/>` +
+      `<text x="${m.l + iw + 8}" y="${L.y + 4}" style="fill:var(--text-secondary)">${esc(nm)} <tspan style="fill:var(--text-primary)">${fmtV(L.v, true)}</tspan></text>`;
+  }
+  el.innerHTML = `<svg width="${W}" height="${H}">${g}${paths}${lab}<line id="ts-x" y1="${m.t}" y2="${m.t + ih}" stroke="var(--text-muted)" stroke-dasharray="3 3" style="display:none"/><rect id="ts-hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/></svg>`;
+  $("ts-legend").innerHTML = vis.map((s) => `<span style="--c:var(${s.c})">${esc(s.name)}</span>`).join("");
+  const hit = el.querySelector("#ts-hit"), cross = el.querySelector("#ts-x");
+  hit.onmousemove = (e) => {
+    const r = hit.getBoundingClientRect(); const t = t0 + (e.clientX - r.left) / r.width * (t1 - t0);
+    cross.setAttribute("x1", x(t)); cross.setAttribute("x2", x(t)); cross.style.display = "";
+    let rows = "";
+    for (const s of vis) {
+      let best = null, bd = Infinity;
+      for (const p of s.pts) { const dd = Math.abs(p[0] - t); if (dd < bd) { bd = dd; best = p; } }
+      if (!best || bd >= 6) continue;
+      let txt;
+      if (s.total) {
+        const near = (arr) => { let b = null, bd2 = Infinity; for (const p of arr) { const dd = Math.abs(p[0] - best[0]); if (dd < bd2) { bd2 = dd; b = p; } } return b; };
+        const a = near(S.total.series), b = near(S.totalD.series);
+        txt = a && b ? oneTot(a[1], b[1]) : "–";
+      } else txt = oneSrc(s.src, best[1] - s.o, 1);
+      rows += `<div class="row"><span><span class="sw" style="--c:var(${s.c})"></span>${esc(s.name)}</span><b class="num">${txt}</b></div>`;
+    }
+    showTip(e, `<div class="t num">${clock(t)}</div>${rows || "no data"}`);
+  };
+  hit.onmouseleave = () => { cross.style.display = "none"; hideTip(); };
+}
+
+function lerpColor(a, b, f) {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const A = p(a), B = p(b);
+  return "rgb(" + A.map((v, i) => Math.round(v + (B[i] - v) * f)).join(",") + ")";
+}
+
+function renderMap() {
+  const el = $("map"); const W = el.clientWidth;
+  const cs = Math.max(14, Math.floor(Math.min((W - 2) / S.cols, 420 / S.rows)));
+  const gap = 2, w = cs * S.cols, h = cs * S.rows;
+  const src = S.metric === "total" ? null : S.sources.get(S.metric);
+  const cells = src ? src.cells : T().cells;
+  const o = src ? sOff(src) : tOff(), u = unitLabel();
+  const val = (c) => (S.agg === "max" ? c.max : c.sum / c.n) + o;
+  let lo = Infinity, hi = -Infinity;
+  for (const c of cells.values()) { const v = val(c); if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (hi - lo < 6) { const mid = (hi + lo) / 2; lo = mid - 3; hi = mid + 3; }
+  const sl = css("--seq-lo"), sh = css("--seq-hi");
+  let out = "";
+  for (let yy = 0; yy < S.rows; yy++) for (let xx = 0; xx < S.cols; xx++) {
+    const k = xx + "," + yy, c = cells.get(k);
+    const px = xx * cs + gap / 2, py = yy * cs + gap / 2, sz = cs - gap;
+    if (c) {
+      const v = val(c), f = (v - lo) / (hi - lo);
+      out += `<rect data-k="${k}" x="${px}" y="${py}" width="${sz}" height="${sz}" rx="3" fill="${lerpColor(sl, sh, f)}"/>`;
+      if (cs >= 34) out += `<text x="${px + sz / 2}" y="${py + sz / 2 + 4}" text-anchor="middle" style="fill:${f > 0.55 ? (matchMedia("(prefers-color-scheme: dark)").matches ? "#0b0b0b" : "#fcfcfb") : (matchMedia("(prefers-color-scheme: dark)").matches ? "#f0efec" : "#0b0b0b")};pointer-events:none">${fmtV(v, true)}</text>`;
+    } else {
+      out += `<rect data-k="${k}" x="${px}" y="${py}" width="${sz}" height="${sz}" rx="3" fill="var(--surface-2)" stroke="var(--border)" stroke-dasharray="2 3"/>`;
+    }
+  }
+  const p = S.pos;
+  if (p && p.x != null) out += `<rect x="${p.x * cs + 1}" y="${p.y * cs + 1}" width="${cs - 2}" height="${cs - 2}" rx="4" fill="none" stroke="var(--text-primary)" stroke-width="2.5" style="pointer-events:none"/>`;
+  el.innerHTML = `<svg width="${w}" height="${h}" style="cursor:crosshair">${out}</svg>`;
+  $("g-lo").textContent = cells.size ? fmtV(lo) + " " + u : "weak";
+  $("g-hi").textContent = cells.size ? fmtV(hi) + " " + u : "strong";
+  $("pos-label").textContent = p && p.x != null ? `Tagging samples to cell (${p.x + 1}, ${p.y + 1})` : "Not tagging. Click a cell to start.";
+  const svg = el.querySelector("svg");
+  svg.onclick = (e) => { const k = e.target.dataset && e.target.dataset.k; if (k) { const [x, y] = k.split(",").map(Number); setPos({ x, y }); } };
+  svg.onmousemove = (e) => {
+    const k = e.target.dataset && e.target.dataset.k; if (!k) return hideTip();
+    const c = cells.get(k); const [x, y] = k.split(",").map(Number);
+    const name = src ? src.label : "Total of all sources";
+    showTip(e, `<div class="t">Cell (${x + 1}, ${y + 1}) · ${esc(name)}</div>` + (c
+      ? (() => {
+          let mx, mn;
+          if (src) { mx = oneSrc(src, c.max, 1); mn = oneSrc(src, c.sum / c.n, 1); }
+          else { const a = S.total.cells.get(k), b = S.totalD.cells.get(k);
+                 mx = a && b ? oneTot(a.max, b.max) : "–"; mn = a && b ? oneTot(a.sum / a.n, b.sum / b.n) : "–"; }
+          return `<div class="row"><span>Max</span><b class="num">${mx}</b></div><div class="row"><span>Mean</span><b class="num">${mn}</b></div><div class="row"><span>Samples</span><b class="num">${c.n}</b></div>`;
+        })()
+      : "No samples yet. Click to tag this cell."));
+  };
+  svg.onmouseleave = hideTip;
+}
+
+function renderMetricSelect() {
+  const sel = $("metric");
+  const opts = [["total", S.unit === "uw" ? "Total power density" : "Total received power"]];
+  if (S.selected && S.sources.get(S.selected)) opts.push([S.selected, "Selected: " + S.sources.get(S.selected).label]);
+  if (S.metric !== "total" && !opts.find((o) => o[0] === S.metric)) S.metric = "total";
+  const html = opts.map(([v, l]) => `<option value="${esc(v)}" ${v === S.metric ? "selected" : ""}>${esc(l.length > 34 ? l.slice(0, 33) + "…" : l)}</option>`).join("");
+  if (sel.dataset.h !== html) { sel.innerHTML = html; sel.dataset.h = html; }
+}
+
+const BANDS = [
+  { name: "2.4 GHz", lo: 2400, hi: 2495, ticks: [[1, 2412], [6, 2437], [11, 2462], [13, 2472]] },
+  { name: "5 GHz", lo: 5150, hi: 5895, ticks: [[36, 5180], [52, 5260], [100, 5500], [116, 5580], [132, 5660], [149, 5745], [165, 5825]] },
+  { name: "6 GHz", lo: 5925, hi: 7125, ticks: [[1, 5955], [37, 6135], [69, 6295], [101, 6455], [133, 6615], [165, 6775], [197, 6935], [229, 7095]] },
+];
+function renderSpec() {
+  const el = $("spec"); const W = el.clientWidth;
+  const now = S.lastT;
+  const nets = [...S.sources.values()].filter((s) => s.kind === "wifi" && now - s.lastT <= STALE.wifi && s.freq);
+  const bands = BANDS.filter((b) => b.name !== "6 GHz" || nets.some((n) => n.band === b.name));
+  const ph = 130, m = { l: 40, r: 8, t: 18, b: 22 };
+  let html = "";
+  const shapes = [];
+  bands.forEach((b, bi) => {
+    const iw = W - m.l - m.r, ih = ph - m.t - m.b;
+    const x = (f) => m.l + (f - b.lo) / (b.hi - b.lo) * iw;
+    const y = (v) => m.t + (-20 - v) / 80 * ih; // −20 … −100 dBm
+    let g = `<text x="0" y="12" style="fill:var(--text-secondary);font-weight:600">${b.name}</text>`;
+    for (const v of [-30, -50, -70, -90]) g += `<line x1="${m.l}" x2="${m.l + iw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
+    for (const [ch, f] of b.ticks) g += `<text x="${x(f)}" y="${ph - 6}" text-anchor="middle">${ch}</text>`;
+    const list = nets.filter((n) => n.band === b.name).sort((a, c) => c.last - a.last);
+    let p = "";
+    for (const n of list) {
+      const half = (n.width || 20) / 2, x0 = x(n.freq - half), x1 = x(n.freq + half), yb = y(-100), yt = y(Math.max(-100, Math.min(-20, n.last)));
+      const sh = Math.min(6, (x1 - x0) / 4);
+      const isSel = S.selected === n.key;
+      const c = isSel ? "--series-3" : "--series-1";
+      const i = shapes.push(n) - 1;
+      p += `<path data-i="${i}" d="M${x0},${yb} L${x0 + sh},${yt} L${x1 - sh},${yt} L${x1},${yb}" fill="var(${c})" fill-opacity="${isSel ? 0.45 : 0.14}" stroke="var(${c})" stroke-width="${isSel ? 2.5 : 1.5}" stroke-linejoin="round" style="cursor:pointer"/>`;
+    }
+    if (!list.length) p = `<text x="${m.l + iw / 2}" y="${m.t + ih / 2}" text-anchor="middle">no networks heard</text>`;
+    html += `<svg width="${W}" height="${ph}" style="margin-bottom:6px">${g}${p}</svg>`;
+  });
+  el.innerHTML = html;
+  el.onmousemove = (e) => {
+    const i = e.target.dataset && e.target.dataset.i; if (i == null) return hideTip();
+    const n = shapes[+i];
+    showTip(e, `<div class="t">${esc(n.label)}</div><div class="row"><span>Current</span><b class="num">${bothSrc(n, n.last)}</b></div><div class="row"><span>Mean</span><b class="num">${bothSrc(n, meanDbm(n), 1)}</b></div><div class="row"><span>Max</span><b class="num">${bothSrc(n, n.max)}</b></div><div class="row"><span>Channel</span><b class="num">${n.channel} · ${n.width || "?"} MHz · ${n.freq} MHz</b></div>`);
+  };
+  el.onmouseleave = hideTip;
+  el.onclick = (e) => { const i = e.target.dataset && e.target.dataset.i; if (i != null) select(shapes[+i].key); };
+}
+
+S.meta = S.meta || new Map();
+S.aux = S.aux || new Map();
+S.openRaw = new Set();   // which raw <details> panels are open, so re-renders keep them open
+
+const BLE_ADV = "2402 · 2426 · 2480";
+function metaOf(src) { return S.meta.get(src.device + "|" + src.kind + "|" + src.id); }
+function netMetaFor(src) {           // the scan entry's decoded beacon, also for the connected link
+  if (src.kind === "wifi") return metaOf(src);
+  if (src.kind === "wifi_link") { const b = src.id.replace(/^link:/, ""); return S.meta.get(src.device + "|wifi|" + b); }
+  return null;
+}
+function span(src) {
+  if (src.kind === "ble" || src.kind === "bt_classic") return [2402, 2480];
+  const w = src.width || (src.kind === "cell" || src.kind === "gnss" ? 0 : 20); const r = (x) => Math.round(x * 10) / 10;
+  return [r(src.freq - w / 2), r(src.freq + w / 2)];
+}
+function shortGen(g) { const m = /Wi-Fi \d+E?/.exec(g || ""); return m ? m[0] : (g || ""); }
+function maker(src) {
+  const m = metaOf(src) || netMetaFor(src) || {};
+  if (m.wps && (m.wps.manufacturer || m.wps.model_name)) return [m.wps.manufacturer, m.wps.model_name].filter(Boolean).join(" ");
+  if (src.kind === "ble") return [m.company || src.vendor, m.apple_message_type].filter(Boolean).join(" · ");
+  if (src.kind === "bt_classic") return m.major_class || "";
+  if (src.kind === "cell") return [m.operator, m.mcc && m.mnc ? `${m.mcc}-${m.mnc}` : null].filter(Boolean).join(" · ");
+  if (src.kind === "gnss") return src.raw?.constellation || "";
+  return "";
+}
+// BSSIDs from one physical AP usually differ only in the first byte (locally-administered bit)
+// and the low nibble of the last byte, sometimes a byte in the middle too.
+function radioKey(b) { const p = (b || "").split(":"); return p.length === 6 ? [p[1], p[2], p[4], p[5][0]].join(":") : null; }
+function isLocal(b) { const f = parseInt((b || "00").slice(0, 2), 16); return (f & 2) !== 0; }
+function ago(t) { const a = S.lastT - t; return a < 2 ? "now" : a < 60 ? Math.round(a) + "s ago" : a < 3600 ? Math.round(a / 60) + "m ago" : Math.round(a / 3600) + "h ago"; }
+
+const COLS = [
+  ["kind", "Type"], ["label", "Name"], ["last", "Current", "r"], ["mean", "Mean", "r"], ["max", "Max", "r"],
+  ["maker", "Maker / model"], ["id", "ID"], ["band", "Band · ch · width"],
+  ["freq", "Centre MHz", "r"], ["span", "Span MHz"], ["gen", "Standard"], ["load", "Clients · busy", "r"],
+  ["n", "Samples", "r"], ["lastT", "Seen", "r"],
+];
+const meanDbm = (s) => s.lin ? 10 * Math.log10(s.lin / s.n) : s.sum / s.n;
+const cell2 = (s, d, dec = 0) => (d == null || !isFinite(d)) ? "–" : `<span class="pair2"><b>${fmt(d, dec)}</b><i>${fmtUW(uwOf(s.freq, d))}</i></span>`;
+function renderTable() {
+  // Don't rebuild while the user is selecting text inside the table (e.g. copying hex).
+  const sel = getSelection();
+  if (sel && sel.toString() && $("tbody").contains(sel.anchorNode)) return;
+  const now = S.lastT;
+  const dbCols = { last: 1, max: 1, mean: 1 };
+  const tips = { last: "Latest reading (– once the source goes quiet). Sorted by this, strongest first, unless you click another column.",
+    mean: "Power average over the session: µW/m² averaged linearly, then shown in dBm too (an average of dB values would read low).",
+    max: "Strongest reading this session." };
+  $("thead").innerHTML = COLS.map(([k, l, c]) => `<th class="${c || ""}" data-k="${k}"${tips[k] ? ` title="${tips[k]}"` : ""}>${l}${dbCols[k] ? ` <span style="font-weight:400;color:var(--text-muted)">dBm · µW/m²</span>` : ""}${S.sort.key === k ? (S.sort.dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("");
+  let rows = [...S.sources.values()].filter((s) => S.filter === "all" || s.kind === S.filter);
+  const val = (s, k) => {
+    const o = dbCols[k] ? sOff(s) : 0;
+    if (k === "mean") return meanDbm(s) + o;
+    if (k === "last") return now - s.lastT <= (STALE[s.kind] || 10) ? s.last + o : -999;
+    if (k === "freq" || k === "span") return s.freq || 0;
+    if (k === "maker") return maker(s).toLowerCase() || "~";
+    if (k === "gen") return shortGen((netMetaFor(s) || {}).generation) || "~";
+    if (k === "load") return s.util ?? -1;
+    if (k === "label") return (s.label || "").toLowerCase();
+    return dbCols[k] ? s[k] + o : s[k];
+  };
+  rows.sort((a, b) => { const A = val(a, S.sort.key), B = val(b, S.sort.key); return (A > B ? 1 : A < B ? -1 : 0) * S.sort.dir; });
+  const total = rows.length; rows = rows.slice(0, 200);
+  $("tbody").innerHTML = rows.map((s) => {
+    const fresh = now - s.lastT <= (STALE[s.kind] || 10);
+    const a = now - s.lastT;
+    const bw = Math.max(2, Math.min(60, (s.last + 100) * 0.8));
+    const [lo, hi] = span(s);
+    const m = netMetaFor(s) || {};
+    const idText = s.kind === "ble" && s.id.length > 20 ? s.id.slice(0, 8) + "…" : s.id.replace(/^link:/, "");
+    const bandTxt = s.kind === "ble" ? "2.4 GHz · adv ch · 2 MHz" : s.kind === "bt_classic" ? "2.4 GHz · hopping · 1 MHz"
+      : s.kind === "gnss" ? `${s.band || ""}`
+      : `${s.band || ""}${s.channel ? (s.kind === "cell" ? " · ARFCN " : " · ch ") + s.channel : ""}${s.width ? " · " + s.width + " MHz" : ""}`;
+    const freqTxt = s.kind === "ble" ? `<span class="muted" title="Advertising channels 37/38/39: ${BLE_ADV} MHz">3 fixed</span>` : s.kind === "bt_classic" ? `<span class="muted">hopping</span>` : (s.freq || "–");
+    const row = `<tr class="src ${S.selected === s.key ? "sel" : ""} ${a > 30 ? "stale" : ""}" data-k="${esc(s.key)}">
+      <td><span class="kind">${KIND_LABEL[s.kind] || s.kind}</span></td>
+      <td class="name" title="${esc(s.label)}">${esc(s.label)}</td>
+      <td class="r num">${fresh ? `<span class="bar" style="width:${bw}px"></span>${cell2(s, s.last)}` : "–"}</td>
+      <td class="r num">${cell2(s, meanDbm(s), 1)}</td><td class="r num">${cell2(s, s.max)}</td>
+      <td class="name">${esc(maker(s)) || '<span class="muted">–</span>'}</td>
+      <td class="id" title="${esc(s.id)}">${esc(idText)}</td>
+      <td class="num">${bandTxt}</td>
+      <td class="r num">${freqTxt}</td>
+      <td class="num muted">${lo === hi ? "–" : `${lo}–${hi}`}</td>
+      <td>${esc(shortGen(m.generation)) || (s.kind === "cell" ? esc(s.raw?.rat === "NR" ? "5G NR" : s.raw?.rat) : "") || '<span class="muted">–</span>'}</td>
+      <td class="r num">${s.util != null ? `${s.stations ?? "?"} · ${fmt(s.util, 1)}%` : s.kind === "cell" && s.raw?.registered ? '<span class="muted">serving</span>' : '<span class="muted">–</span>'}</td>
+      <td class="r num">${s.n.toLocaleString()}</td><td class="r num">${ago(s.lastT)}</td></tr>`;
+    return S.selected === s.key ? row + `<tr class="detail"><td colspan="${COLS.length}"><div class="dwrap">${detailHTML(s)}</div></td></tr>` : row;
+  }).join("");
+  $("more").textContent = total > 200 ? `Showing 200 of ${total} sources.` : "";
+  const wrap = document.querySelector(".tablewrap"); wrap.style.setProperty("--ww", wrap.clientWidth + "px");
+}
+
+// ---------- detail panel ----------
+function kv(pairs) {
+  const items = pairs.filter(([, v]) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length));
+  if (!items.length) return '<div class="muted" style="font-size:12px">Not reported</div>';
+  return `<dl class="kv">${items.map(([k, v]) => `<dt>${k}</dt><dd>${Array.isArray(v) ? `<span class="chiplist">${v.map((x) => `<span>${esc(x)}</span>`).join("")}</span>` : v}</dd>`).join("")}</dl>`;
+}
+function sec(title, body, note) { return `<div class="dsec"><h4>${title}</h4>${body}${note ? `<div class="note">${note}</div>` : ""}</div>`; }
+const dbm = (v) => v == null ? null : `${fmt(v)} dBm`;
+const uw = (src, d) => d == null ? null : `${fmtUW(Math.pow(10, (d + offRaw(src.freq) - S.gainDbi) / 10))} µW/m²`;
+
+function signalSection(src) {
+  const mean = src.sum / src.n, sd = Math.sqrt(Math.max(0, (src.sumsq || 0) / src.n - mean * mean));
+  const dur = src.lastT - src.firstT;
+  return sec("Signal (raw readings)", kv([
+    ["Current", bothSrc(src, src.last)], ["Max", bothSrc(src, src.max)], ["Min", bothSrc(src, src.min)],
+    ["Mean (power average)", bothSrc(src, meanDbm(src), 1)], ["Mean of dB ± std dev", `${fmt(mean, 1)} dBm · ± ${fmt(sd, 1)} dB`],
+    ["Noise floor", dbm(src.noise)], ["SNR now", src.noise ? `${fmt(src.last - src.noise)} dB` : null],
+    ["Received power now", fmtPower(src.last)],
+    ["Samples", `${src.n.toLocaleString()} over ${Math.floor(dur / 60)}m ${Math.round(dur % 60)}s`],
+    ["First / last seen", `${clock(src.firstT)} / ${clock(src.lastT)}`],
+  ]), "dBm is what the radio chip reports for this transmitter's frames: received power at the antenna on a log scale (−30 dBm = 1 µW).");
+}
+
+function neighbours(src) {
+  const [lo, hi] = span(src);
+  const self = src.id.replace(/^link:/, "");
+  const others = [...S.sources.values()].filter((o) => o !== src && o.id !== self && o.kind === "wifi" && S.lastT - o.lastT < 60 && o.band === src.band);
+  const same = others.filter((o) => o.channel === src.channel);
+  const overl = others.filter((o) => o.channel !== src.channel && span(o)[0] < hi && span(o)[1] > lo);
+  const nm = (o) => `${o.label} (${fmt(o.last)} dBm)`;
+  return { same: same.map(nm), overl: overl.map((o) => `${nm(o)} · ch ${o.channel}`) };
+}
+
+function wifiSections(src) {
+  const m = netMetaFor(src) || {};
+  const [lo, hi] = span(src);
+  const nb = neighbours(src);
+  const out = [];
+  out.push(sec("Frequency", kv([
+    ["Band", src.band], ["Primary channel", src.channel ? `ch ${src.channel} = ${src.primary || "?"} MHz` : null],
+    ["Channel width", src.width ? `${src.width} MHz` : null],
+    ["Centre of channel", src.freq ? `${src.freq} MHz${m.center_channel ? ` (ch ${m.center_channel})` : ""}` : null],
+    ["Occupies", `${lo} – ${hi} MHz`], ["Centre worked out from", m.center_source],
+    ["Same primary channel", nb.same], ["Partly overlapping", nb.overl],
+  ]), "Networks on the same primary channel share exactly the same frequencies and take turns on air. Partly overlapping ones interfere with each other."));
+  if (src.kind === "wifi") {
+    const streams = Math.max(m.ht_spatial_streams || 0, m.vht_spatial_streams || 0) || null;
+    const bi = m.beacon_interval_tu;
+    out.push(sec("Network (from its beacon)", kv([
+      ["SSID", m.ssid ? esc(m.ssid) : "(hidden: name not broadcast)"], ["BSSID", m.bssid ? `<span class="mono">${m.bssid}</span>` : null],
+      ["Standard", m.generation], ["PHY modes", m.phy_modes], ["Spatial streams", streams],
+      ["Security", m.security], ["Key management", m.rsn_akms], ["Ciphers", m.rsn_pairwise_ciphers], ["Group cipher", m.rsn_group_cipher],
+      ["Protected mgmt frames", m.rsn_mfp], ["Beacon interval", bi ? `${bi} TU = ${(bi * 1.024).toFixed(1)} ms (${(1000 / (bi * 1.024)).toFixed(1)} beacons/s)` : null],
+      ["Country", [m.country, m.country_ie && m.country_ie !== m.country ? `IE: ${m.country_ie}` : null].filter(Boolean).join(" · ") || null],
+      ["Features", m.features], ["HE BSS colour", m.he_bss_color], ["Legacy rates (Mbps)", m.legacy_rates_mbps ? m.legacy_rates_mbps.join(", ") : null],
+    ])));
+    const tpc = m.tpc_tx_power_dbm;
+    const plausible = tpc != null && tpc <= 36;
+    const fam = radioKey(m.bssid);
+    const siblings = [...S.meta.entries()].filter(([k, o]) => k.includes("|wifi|") && o.bssid && o.bssid !== m.bssid && radioKey(o.bssid) === fam)
+      .map(([, o]) => `${o.bssid} ${o.ssid ? esc(o.ssid) : "(hidden)"} · ch ${o.center_channel ?? "?"}`);
+    const sameName = m.ssid ? [...S.meta.values()].filter((o) => o.ssid === m.ssid && o.bssid !== m.bssid && radioKey(o.bssid) !== fam).map((o) => o.bssid) : [];
+    out.push(sec("Access point hardware", kv([
+      ["Manufacturer (WPS)", m.wps?.manufacturer], ["Model", [m.wps?.model_name, m.wps?.model_number].filter(Boolean).join(" · ") || null],
+      ["Device name", m.wps?.device_name], ["WPS state", m.wps?.state],
+      ["MAC prefix (OUI)", m.bssid ? `<span class="mono">${m.bssid.slice(0, 8)}</span>${isLocal(m.bssid) ? " · locally administered (virtual BSSID)" : ""}` : null],
+      ["Same physical AP (MAC pattern)", siblings], ["Same SSID, other AP", sameName],
+      ["Vendor elements (chipset hints)", m.vendor_elements],
+    ]), "One router usually broadcasts several BSSIDs: one per band, plus hidden ones for guest networks or mesh backhaul, with MAC addresses derived from the same base."));
+    out.push(sec("Load and power (announced by the AP)", kv([
+      ["Clients connected", m.bss_stations ?? src.stations], ["Airtime busy", (src.util ?? m.bss_utilization_pct) != null ? `${fmt(src.util ?? m.bss_utilization_pct, 1)}% (AP's own measurement)` : null],
+      ["Admission capacity", m.bss_admission_capacity], ["AP transmit power (TPC)", tpc != null ? `${tpc} dBm${plausible ? ` = ${fmtPower(tpc)}` : " (implausible: a placeholder value)"}` : null],
+      ["Path loss to you", plausible ? `${tpc - src.last} dB (TX ${tpc} − RX ${src.last})` : null],
+      ["Power constraint", m.power_constraint_db != null ? `${m.power_constraint_db} dB below regulatory max` : null],
+      ["Max EIRP (TPE)", m.tpe_max_eirp_dbm ? m.tpe_max_eirp_dbm.map((x) => x + " dBm") : null],
+      ["Regulatory limits (Country IE)", m.country_power_limits ? m.country_power_limits.map((c) => `ch ${c.first_channel}–${c.first_channel + c.channels - 1}: ${c.max_tx_dbm} dBm`) : null],
+    ]), "Airtime busy is how much of the time this AP hears its channel in use, from everyone on that channel. It's the best proxy here for how much RF activity is on that frequency."));
+  }
+  if (src.kind === "wifi_link") {
+    const L = metaOf(src) || {};
+    out.push(sec("Your connection", kv([
+      ["SSID", L.ssid ? esc(L.ssid) : null], ["BSSID", L.bssid ? `<span class="mono">${L.bssid}</span>` : null],
+      ["PHY mode", L.phy_mode], ["Security", L.security], ["Link rate", src.rate ? `${src.rate} Mbps` : null],
+      ["Interface", L.interface], ["Country", L.country], ["Supported channels", L.supported_channels],
+      ["TX power (raw driver value)", L.tx_power_raw != null ? `${L.tx_power_raw} <span class="muted">(unit unknown)</span>` : null],
+    ]), L.tx_power_note));
+  }
+  return out;
+}
+
+function bleSections(src) {
+  const m = metaOf(src) || {};
+  const tx = m.tx_power_level_dbm ?? src.txp;
+  return [
+    sec("Frequency", kv([["Band", "2.4 GHz"], ["Advertising channels", "37 / 38 / 39 = 2402 / 2426 / 2480 MHz"], ["Channel width", "2 MHz"],
+      ["When connected", "hops across 37 data channels, 2404–2478 MHz"]]),
+      "BLE advertises on three fixed channels chosen to avoid the three common Wi-Fi channels (1, 6, 11). macOS doesn't say which of the three a reading came from."),
+    sec("Advertisement (raw)", kv([
+      ["Local name", m.local_name ? esc(m.local_name) : null], ["Company", m.company ? `${esc(m.company)} (${m.company_id})` : null],
+      ["Apple message type", m.apple_message_type], ["Connectable", m.connectable != null ? (m.connectable ? "yes" : "no") : null],
+      ["Advertised TX power", tx != null ? `${tx} dBm` : null], ["Path loss", tx != null ? `${tx - src.last} dB` : null],
+      ["Manufacturer data", m.manufacturer_data_hex ? `<span class="mono">${m.manufacturer_data_hex}</span> (${m.manufacturer_data_bytes} B)` : null],
+      ["Service UUIDs", m.service_uuids], ["Service data", m.service_data ? Object.entries(m.service_data).map(([k, v]) => `${k}: ${v}`) : null],
+      ["Solicited UUIDs", m.solicited_service_uuids], ["Peripheral ID", `<span class="mono">${src.id}</span>`],
+    ]), "The peripheral ID is a macOS-local alias. Phones and tags rotate their Bluetooth address every ~15 min, so the same device reappears under a new ID."),
+  ];
+}
+
+function btSections(src) {
+  const m = metaOf(src) || {};
+  return [
+    sec("Device", kv([["Name", m.name ? esc(m.name) : null], ["Address", m.address ? `<span class="mono">${m.address}</span>` : null],
+      ["Class of device", m.class_of_device_hex ? `${m.class_of_device_hex} · ${m.major_class} (minor ${m.minor_class_code})` : null],
+      ["Paired / connected", m.paired != null ? `${m.paired ? "yes" : "no"} / ${m.connected ? "yes" : "no"}` : null],
+      ["RSSI vs golden range", src.rel != null ? `${src.rel} dB (0 = within the controller's ideal range)` : null]])),
+    sec("Frequency", kv([["Band", "2.4 GHz"], ["Channels", "79 × 1 MHz, 2402–2480 MHz"], ["Hopping", "1,600 hops per second"]])),
+  ];
+}
+
+function cellSections(src) {
+  const m = metaOf(src) || {}, r = src.raw || {};
+  return [
+    sec("Measurements (raw, from the modem)", kv([
+      ["RSRP (one 15 kHz resource element)", r.rsrp_dbm != null ? `${r.rsrp_dbm} dBm` : null], ["RSRQ", r.rsrq_db != null ? `${r.rsrq_db} dB` : null],
+      ["RSSI (whole carrier)", r.rssi_dbm != null ? `${r.rssi_dbm} dBm` : null], ["RSCP / Ec/No", r.rscp_dbm != null ? `${r.rscp_dbm} dBm / ${r.ecno_db ?? "?"} dB` : null],
+      ["SINR", r.sinr_db != null ? `${r.sinr_db} dB` : null], ["CSI-RSRP / SINR", r.csi_rsrp_dbm != null ? `${r.csi_rsrp_dbm} dBm / ${r.csi_sinr_db ?? "?"} dB` : null],
+      ["CQI", r.cqi], ["Signal bars", r.level != null ? `${r.level} / 4` : null],
+      ["Timing advance", m.timing_advance_note || (r.timing_advance_us != null ? `${r.timing_advance_us} µs ≈ ${Math.round(r.timing_advance_us * 150)} m` : r.timing_advance)],
+      ["dBm used for totals", `${fmt(src.last, 1)} dBm via ${esc(r.dbm_method || "?")}`],
+    ]), "RSRP is the power of one reference-signal slot, so it reads 25–35 dB below the whole carrier. The total adds that back assuming a fully loaded carrier, so treat it as an upper estimate."),
+    sec("Cell", kv([
+      ["Technology", m.rat], ["Operator", m.operator ? esc(m.operator) : null], ["MCC-MNC", m.mcc ? `${m.mcc}-${m.mnc}` : null],
+      ["Status", m.connection_status || (r.registered ? "serving" : "neighbour")], ["Band", m.band ? (m.rat === "LTE" ? `B${m.band}` : `n${m.band}`) : src.band],
+      ["Downlink (tower → phone)", m.dl_freq_mhz ? `${m.dl_freq_mhz} MHz` : null], ["Uplink (phone → tower)", m.ul_freq_mhz ? `${m.ul_freq_mhz} MHz` : null],
+      ["Bandwidth", m.bandwidth_khz ? `${m.bandwidth_khz / 1000} MHz` : null],
+      ["Channel number", m.earfcn ?? m.nrarfcn ?? m.arfcn ?? m.uarfcn], ["PCI / PSC / BSIC", m.pci ?? m.psc ?? m.bsic],
+      ["Cell ID", m.ci ?? m.nci ?? m.cid], ["Tracking area", m.tac ?? m.lac],
+    ]), "Your phone's own uplink transmissions are often the biggest RF source near your body, but Android gives apps no way to read the transmit power."),
+  ];
+}
+
+function gnssSections(src) {
+  const r = src.raw || {};
+  return [sec("Satellite", kv([
+    ["Constellation", r.constellation], ["Band", src.band], ["Carrier", `${src.freq} MHz`],
+    ["C/N0", r.cn0_dbhz != null ? `${r.cn0_dbhz} dB-Hz` : null], ["Baseband C/N0", r.baseband_cn0_dbhz != null ? `${r.baseband_cn0_dbhz} dB-Hz` : null],
+    ["Elevation / azimuth", r.elevation_deg != null ? `${fmt(r.elevation_deg)}° / ${fmt(r.azimuth_deg)}°` : null],
+    ["Used in fix", r.used_in_fix != null ? (r.used_in_fix ? "yes" : "no") : null],
+  ]), "Satellite signals arrive around −130 dBm, far below the noise. The dBm shown is C/N0 − 174 dBm/Hz. GNSS AGC (under Other sensors) is the better indicator of RF energy in these bands.")];
+}
+
+function renderAux() {
+  const card = $("auxcard"); if (!card) return;
+  const list = [...(S.aux || new Map()).values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label));
+  card.style.display = list.length ? "" : "none";
+  if (!list.length) return;
+  $("aux").innerHTML = `<table><thead><tr><th>Reading</th><th class="r">Current</th><th class="r">Mean</th><th class="r">Max</th><th class="r">Min</th><th>Details</th><th class="r">Seen</th></tr></thead><tbody>` +
+    list.map((a) => {
+      const r = a.raw || {};
+      const extra = a.kind === "mag" ? `variation ±${fmt(r.variation_ut, 2)} µT · x ${fmt(r.x_ut, 1)} y ${fmt(r.y_ut, 1)} z ${fmt(r.z_ut, 1)} · ${r.rate_hz} Hz` : a.kind === "gnss_agc" ? `${r.freq_mhz} MHz` : "";
+      return `<tr><td class="name" title="${esc(a.note || "")}">${esc(a.label)}</td><td class="r num">${fmt(a.last, 2)} ${a.unit}</td><td class="r num">${fmt(a.sum / a.n, 2)}</td><td class="r num">${fmt(a.max, 2)}</td>` +
+        `<td class="r num">${fmt(a.min, 2)}</td><td class="num muted">${extra}</td><td class="r num">${ago(a.lastT)}</td></tr>`;
+    }).join("") + "</tbody></table>";
+}
+
+function rawSection(src) {
+  const id = src.key;
+  const recent = src.series.slice(-15).reverse().map(([t, v]) => `<tr><td class="num">${clock(t)}.${String(Math.round((t % 1) * 1000)).padStart(3, "0")}</td><td class="num">${v} dBm</td></tr>`).join("");
+  const m = metaOf(src) || netMetaFor(src);
+  const els = m && m.elements ? m.elements.map((e) => `<tr><td class="num">${e.id}${e.ext != null ? "/" + e.ext : ""}</td><td>${esc(e.name)}</td><td class="num">${e.len} B</td><td class="mono" style="word-break:break-all">${e.hex}</td></tr>`).join("") : "";
+  const metaCopy = m ? Object.fromEntries(Object.entries(m).filter(([k]) => k !== "elements")) : null;
+  const d = (key, title, body) => `<details data-raw="${esc(id + "|" + key)}" ${S.openRaw.has(id + "|" + key) ? "open" : ""}><summary>${title}</summary>${body}</details>`;
+  return `<div class="rawbox">
+    ${d("recent", `Last ${Math.min(15, src.series.length)} raw readings`, `<table><tbody>${recent}</tbody></table>`)}
+    ${els ? d("ies", `Raw beacon: ${m.elements.length} information elements, ${m.ie_bytes || "?"} bytes (decoded ${ago(m._t)})`, `<table><thead><tr><th>ID</th><th>Element</th><th>Len</th><th>Bytes (hex)</th></tr></thead><tbody>${els}</tbody></table>`) : ""}
+    ${d("sample", "Last sample as logged (JSON)", `<pre class="mono">${esc(JSON.stringify(src.raw, null, 2))}</pre>`)}
+    ${metaCopy ? d("meta", "Decoded metadata as logged (JSON)", `<pre class="mono">${esc(JSON.stringify(metaCopy, null, 2))}</pre>`) : ""}
+  </div>`;
+}
+
+function detailHTML(src) {
+  const parts = [signalSection(src)];
+  if (src.kind === "wifi" || src.kind === "wifi_link") parts.push(...wifiSections(src));
+  else if (src.kind === "ble") parts.push(...bleSections(src));
+  else if (src.kind === "bt_classic") parts.push(...btSections(src));
+  else if (src.kind === "cell") parts.push(...cellSections(src));
+  else if (src.kind === "gnss") parts.push(...gnssSections(src));
+  return `<div class="dgrid">${parts.join("")}</div>${rawSection(src)}`;
+}
+
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function select(key) {
+  S.selected = S.selected === key ? null : key;
+  S.metric = S.selected || "total";
+  S.dirty = true; render(true);
+}
+
+function render(force) {
+  if (!force && (!S.dirty || S.paused)) return;
+  S.dirty = false;
+  renderTiles(); renderScale(); renderTS(); renderMetricSelect(); renderMap(); renderSpec(); renderTable(); renderAux();
+}
+
+// Log strip from 0.0001 to 100,000,000 µW/m² with the SBM-2015 bands and the ICNIRP limit.
+const SBM = [[-4, -1, "No concern"], [-1, 1, "Slight concern"], [1, 3, "Severe concern"], [3, 8, "Extreme concern"]];
+function renderScale() {
+  const el = $("scale"); const W = el.clientWidth; const H = 106;
+  const m = { l: 8, r: 8 }, iw = W - m.l - m.r, lo = -4, hi = 8, top = 44, bh = 16;
+  const narrow = iw < 640;   // phone: short band names so neighbours don't collide
+  const x = (dec) => m.l + (Math.max(lo, Math.min(hi, dec)) - lo) / (hi - lo) * iw;
+  const shades = ["--surface-2", "color-mix(in srgb, var(--text-muted) 22%, var(--surface-2))",
+                  "color-mix(in srgb, var(--text-muted) 42%, var(--surface-2))", "color-mix(in srgb, var(--text-muted) 62%, var(--surface-2))"];
+  let g = "";
+  SBM.forEach(([a, b, label], i) => {
+    const fill = shades[i].startsWith("--") ? `var(${shades[i]})` : shades[i];
+    g += `<rect x="${x(a) + 1}" y="${top}" width="${x(b) - x(a) - 2}" height="${bh}" rx="3" fill="${fill}"/>`;
+    g += `<text class="lbl" x="${(x(a) + x(b)) / 2}" y="${top + bh + 14}" text-anchor="middle">${narrow ? (label === "No concern" ? "None" : label.replace(" concern", "")) : label}</text>`;
+  });
+  for (let d = lo; d <= hi; d += 2) g += `<text x="${x(d)}" y="${top + bh + 30}" text-anchor="${d === lo ? "start" : d === hi ? "end" : "middle"}">${fmtUW(Math.pow(10, d), true)}</text>`;
+  const lim = 7; // 10 W/m² = 1e7 µW/m²
+  g += `<line x1="${x(lim)}" x2="${x(lim)}" y1="${top - 6}" y2="${top + bh + 4}" stroke="var(--text-primary)" stroke-width="2"/>` +
+       `<text class="lbl" x="${x(lim) - 6}" y="${top - 12}" text-anchor="end">${narrow ? "ICNIRP limit" : "ICNIRP public limit (2–300 GHz)"}</text>`;
+  const D = S.totalD;
+  const marks = [];
+  if (D.max > -Infinity) marks.push({ v: (D.max - S.gainDbi) / 10, label: "max", hollow: true });
+  if (D.last != null) marks.push({ v: (D.last - S.gainDbi) / 10, label: "now", hollow: false });
+  for (const mk of marks) {
+    const cx = x(mk.v);
+    g += `<path d="M${cx - 6},${top - 10} L${cx + 6},${top - 10} L${cx},${top - 1} Z" fill="${mk.hollow ? "var(--surface-1)" : "var(--series-1)"}" stroke="var(--series-1)" stroke-width="2"/>`;
+  }
+  // Label the markers above, side by side so they never overlap.
+  if (marks.length) {
+    const dbmFor = { now: S.total.last, max: S.total.max };
+    const txt = marks.slice().reverse().map((mk) => `${mk.label} ${fmtUW(Math.pow(10, mk.v))} µW/m²${mk.label === "now" ? ` (${fmt(dbmFor.now, 1)} dBm)` : ""}`).join(" · ");
+    const cx = x(marks[marks.length - 1].v);
+    const half = Math.min(220, W / 2);
+    const anchor = cx > W - half ? "end" : cx < half ? "start" : "middle";
+    g += `<text class="val" x="${cx}" y="${top - 30}" text-anchor="${anchor}">${txt}</text>`;
+  }
+  el.innerHTML = `<svg width="${W}" height="${H}">${g}<rect id="sc-hit" x="${m.l}" y="${top}" width="${iw}" height="${bh}" fill="transparent"/></svg>`;
+  const hit = el.querySelector("#sc-hit");
+  hit.onmousemove = (e) => {
+    const r = hit.getBoundingClientRect(); const dec = lo + (e.clientX - r.left) / r.width * (hi - lo);
+    const band = SBM.find(([a, b]) => dec >= a && dec < b);
+    showTip(e, `<div class="t">${fmtUW(Math.pow(10, dec))} µW/m²</div><div>SBM-2015 guide: ${band ? band[2] : "–"}</div><div>${(Math.pow(10, dec) / 1e7 * 100).toPrecision(2)}% of the ICNIRP public limit</div>`);
+  };
+  hit.onmouseleave = hideTip;
+}
+
+// ---------- controls ----------
+$("cols").value = S.cols; $("rows").value = S.rows;
+$("mode").onchange = async (e) => { try { await fetch("/api/config", { method: "POST", body: JSON.stringify({ mode: e.target.value }) }); } catch (_) {} };
+$("unit").value = S.unit; $("gain").value = S.gainDbi;
+$("unit").onchange = (e) => { S.unit = e.target.value; localStorage.emfUnit = S.unit; render(true); };
+$("gain").onchange = () => { S.gainDbi = Math.max(-20, Math.min(10, +$("gain").value || 0)); $("gain").value = S.gainDbi; localStorage.emfGain = S.gainDbi; render(true); };
+$("cols").onchange = () => { S.cols = Math.max(2, Math.min(40, +$("cols").value || 12)); localStorage.emfCols = S.cols; render(true); };
+$("rows").onchange = () => { S.rows = Math.max(2, Math.min(40, +$("rows").value || 8)); localStorage.emfRows = S.rows; render(true); };
+$("metric").onchange = (e) => { S.metric = e.target.value; render(true); };
+$("agg").onchange = (e) => { S.agg = e.target.value; render(true); };
+$("win").onchange = (e) => { S.win = +e.target.value; render(true); };
+$("untag").onclick = () => setPos(null);
+$("pause").onclick = () => { S.paused = !S.paused; $("pause").classList.toggle("active", S.paused); $("pause").textContent = S.paused ? "Resume view" : "Pause view"; render(true); };
+$("resetmax").onclick = () => {
+  for (const s of S.sources.values()) s.max = s.last;
+  S.total.max = S.total.last ?? -Infinity; render(true);
+};
+$("chips").onclick = (e) => { const k = e.target.dataset.k; if (!k) return; S.filter = k;
+  for (const b of $("chips").children) b.classList.toggle("active", b.dataset.k === k); render(true); };
+$("thead").onclick = (e) => { const k = e.target.dataset.k; if (!k) return;
+  S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : (["label", "kind", "band", "maker", "id", "gen", "freq", "span"].includes(k) ? 1 : -1) }; render(true); };
+$("tbody").onclick = (e) => { const tr = e.target.closest("tr.src"); if (tr) select(tr.dataset.k); };
+$("tbody").addEventListener("toggle", (e) => { const k = e.target.dataset && e.target.dataset.raw; if (!k) return; if (e.target.open) S.openRaw.add(k); else S.openRaw.delete(k); }, true);
+$("session").onchange = (e) => {
+  const opt = e.target.selectedOptions[0];
+  if (opt.textContent.startsWith("● Live")) startLive(); else viewPast(e.target.value);
+};
+$("openfile").onclick = () => $("file").click();
+$("file").onchange = async (e) => { const f = e.target.files[0]; if (f) viewPast(f.name, await f.text()); };
+$("csv").onclick = () => {
+  const keys = ["t", "iso_time", "device", "kind", "id", "label", "band", "channel", "width_mhz", "freq_mhz", "dbm", "uw_m2_est", "noise_dbm", "pos_x", "pos_y"];
+  const q = (v) => v == null ? "" : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
+  const est = (s) => +Math.pow(10, (s.dbm + offRaw(s.freq_mhz) - S.gainDbi) / 10).toPrecision(4);
+  const lines = [`# uw_m2_est = estimated power density, far-field formula, antenna gain ${S.gainDbi} dBi`, keys.join(",")];
+  for (const s of S.samples) lines.push(keys.map((k) => q(k === "iso_time" ? new Date(s.t * 1000).toISOString() : k === "uw_m2_est" ? est(s) : k === "pos_x" ? s.pos?.x : k === "pos_y" ? s.pos?.y : s[k])).join(","));
+  const fname = (S.info?.logFile || "emf").replace(".ndjson", "") + ".csv";
+  if (window.EMFAndroid) { EMFAndroid.save(fname, lines.join("\n")); return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  a.download = (S.info?.logFile || "emf").replace(".ndjson", "") + ".csv"; a.click();
+};
+addEventListener("keydown", (e) => {
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!d) { if (e.key === "Escape") setPos(null); return; }
+  e.preventDefault();
+  const p = S.pos && S.pos.x != null ? S.pos : { x: Math.floor(S.cols / 2), y: Math.floor(S.rows / 2) };
+  setPos({ x: Math.max(0, Math.min(S.cols - 1, p.x + d[0])), y: Math.max(0, Math.min(S.rows - 1, p.y + d[1])) });
+});
+addEventListener("resize", () => render(true));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => render(true));
+setInterval(() => render(false), 500);
+startLive();
+</script>
+</body>
+</html>

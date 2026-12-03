@@ -1,0 +1,17 @@
+# Recorded sessions: they contain nearby network names/MACs, cell IDs and your tagged positions.
+logs/
+
+# Build output
+android/.gradle/
+android/build/
+android/app/build/
+android/*.apk
+mac/build/
+*.app/
+
+# Machine-specific
+android/local.properties
+.DS_Store
+.idea/
+*.iml
+.claude/
