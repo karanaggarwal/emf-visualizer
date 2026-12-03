@@ -30,6 +30,8 @@ What the Mac reads:
 
 ## Android
 
+**Just want the app?** Download [`EMFProbe-0.1.0.apk`](https://github.com/karanaggarwal/emf-visualizer/releases/latest) from Releases, open it on your phone and allow installing from that app. To build it yourself:
+
 ```bash
 android/build.sh   # builds android/EMFProbe.apk; installs and starts it if a phone is plugged in
 ```
