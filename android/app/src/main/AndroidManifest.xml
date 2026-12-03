@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Local dashboard server (127.0.0.1 only) -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -19,6 +20,9 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Magnetometer above 200 Hz -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+    <!-- Optional: lets the app read the Wi-Fi chip's channel-busy counter from `dumpsys wifi`.
+         Normal installs can't get it; android/build.sh grants it over USB with `pm grant`. -->
+    <uses-permission android:name="android.permission.DUMP" tools:ignore="ProtectedPermissions" />
     <!-- Keep collecting with the screen off -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />

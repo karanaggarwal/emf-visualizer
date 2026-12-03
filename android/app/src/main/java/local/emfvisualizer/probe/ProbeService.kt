@@ -22,6 +22,7 @@ class ProbeService : Service() {
     private var cell: CellCollector? = null
     private var gnss: GnssCollector? = null
     private var mag: MagCollector? = null
+    private var busy: BusyCollector? = null
 
     companion object { @Volatile var running = false; const val STOP = "stop" }
 
@@ -57,6 +58,7 @@ class ProbeService : Service() {
         cell = CellCollector(this).also { it.start() }
         gnss = GnssCollector(this).also { it.start() }
         mag = MagCollector(this).also { it.start() }
+        busy = BusyCollector(this).also { it.start() }
         return START_STICKY
     }
 
@@ -73,7 +75,7 @@ class ProbeService : Service() {
     override fun onDestroy() {
         runCatching { unregisterReceiver(locReceiver) }
         running = false
-        listOf({ wifi?.stop() }, { ble?.stop() }, { cell?.stop() }, { gnss?.stop() }, { mag?.stop() }, { server?.stop() })
+        listOf({ wifi?.stop() }, { ble?.stop() }, { cell?.stop() }, { gnss?.stop() }, { mag?.stop() }, { busy?.stop() }, { server?.stop() })
             .forEach { runCatching(it) }
         Hub.stop()
         super.onDestroy()

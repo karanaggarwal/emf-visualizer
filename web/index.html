@@ -161,6 +161,7 @@ footer b { color: var(--text-secondary); font-weight: 600; }
   <span class="pill" id="p-cell" style="display:none"><i></i>Cell</span>
   <span class="pill" id="p-gnss" style="display:none"><i></i>GNSS</span>
   <span class="pill" id="p-mag" style="display:none"><i></i>Magnetometer</span>
+  <span class="pill" id="p-busy" style="display:none" title="Busy % of the connected Wi-Fi channel. Android only shares it after a one-time grant over USB: plug the phone in and run android/build.sh."><i></i>Channel busy</span>
   <span class="spacer"></span>
   <span class="unitbox" title="Max: connected network logged on every change (up to 10/s), Bluetooth up to 10/s per device. Normal: 2/s and 1/s. Battery saver: 1/s and one per 5 s. Readings of all Wi-Fi networks come from the macOS scan cache, which refreshes every ~2–14 s; every refresh is logged in every mode.">Scan speed
     <select id="mode"><option value="max">Max</option><option value="normal">Normal</option><option value="saver">Battery saver</option></select>
@@ -421,7 +422,10 @@ async function startLive() {
   try {
     applyInfo(await (await fetch("/api/info")).json());
     $("meta").textContent = "loading this session's log…";
-    const text = await (await fetch("/api/log")).text();
+    // Long sessions reach 150 MB+; load only the recent part (the table shows the last 15 min anyway).
+    const res = await fetch("/api/log?tail=" + 32 * 1024 * 1024);
+    S.skippedBytes = +(res.headers.get("X-Log-Skipped-Bytes") || 0);
+    const text = await res.text();
     for (const s of parseNdjson(text)) ingest(s);
   } catch (e) { console.warn(e); }
   const lastT = S.lastT;
@@ -481,9 +485,10 @@ function renderStatus() {
   };
   set("wifi", "Wi-Fi", (v) => v === "ok" ? ["ok", "scanning"] : v === "scan retrying" ? ["warn", "retrying scan"]
     : v === "location off" ? ["bad", "needs Location"] : v === "throttled" ? ["warn", "4 scans / 2 min (turn off Wi-Fi scan throttling in Developer options)"] : ["bad", v]);
-  for (const [k, label] of [["cell", "Cell"], ["gnss", "GNSS"], ["mag", "Magnetometer"]]) {
+  for (const [k, label] of [["cell", "Cell"], ["gnss", "GNSS"], ["mag", "Magnetometer"], ["busy", "Channel busy"]]) {
     $("p-" + k).style.display = st[k] ? "" : "none";
-    if (st[k]) set(k, label, (v) => v === "ok" ? ["ok", "reading"] : v === "starting" ? ["warn", "waiting for satellites"] : v === "location off" ? ["bad", "needs Location"] : ["warn", v]);
+    if (st[k]) set(k, label, (v) => v === "ok" ? ["ok", "reading"] : v === "starting" ? ["warn", "waiting for satellites"] : v === "location off" ? ["bad", "needs Location"]
+      : v === "needs USB grant" ? ["warn", "plug in once & run android/build.sh"] : ["warn", v]);
   }
   set("bluetooth", "Bluetooth", (v) => v === "ok" ? ["ok", "scanning"] : v === "location off" ? ["bad", "needs Location"] : v === "waiting" || v === "unknown" ? ["warn", v] : ["bad", v]);
   const android = S.info?.device === "android";
@@ -510,7 +515,9 @@ function renderTiles() {
   if (L && now - L.lastT < 5) {
     $("t-link").innerHTML = pairHTML(L.last, uwOf(L.freq, L.last));
     const snr = L.noise ? L.last - L.noise : null;
-    $("t-link-s").textContent = `max ${oneSrc(L, L.max)} · noise ${fmt(L.noise)} · SNR ${fmt(snr)} dB · ${fmt(L.rate)} Mbps · ch ${L.channel} ${L.band}`;
+    const busy = [...(S.aux || new Map()).values()].filter((a) => a.kind === "wifi_busy" && now - a.lastT < 20).sort((a, b) => b.lastT - a.lastT)[0];
+    $("t-link-s").textContent = `max ${oneSrc(L, L.max)} · ` + (L.noise ? `noise ${fmt(L.noise)} · SNR ${fmt(snr)} dB · ` : "") +
+      (busy ? `channel busy ${fmt(busy.last, 0)}% · ` : "") + `${fmt(L.rate)} Mbps · ch ${L.channel} ${L.band}`;
   } else { $("t-link").textContent = "–"; $("t-link-s").textContent = "not connected"; }
   const fresh = freshSources(now, 30);
   const top = fresh.filter((s) => s.kind !== "wifi_link" && now - s.lastT <= (STALE[s.kind] || 10)).sort((a, b) => (b.last + sOff(b)) - (a.last + sOff(a)))[0];
@@ -521,7 +528,8 @@ function renderTiles() {
     .filter(([n], i) => n || i < 2).map(([n, l]) => `${n} ${l}`).join(" · ");
   const span = S.samples.length ? S.lastT - S.samples[0].t : 0;
   $("meta").textContent = `${S.samples.length.toLocaleString()} samples · ${Math.floor(span / 60)}m ${Math.floor(span % 60)}s` +
-    (S.info && !S.viewingPast ? ` · logging to logs/${S.info.logFile}` : "");
+    (S.info && !S.viewingPast ? ` · logging to logs/${S.info.logFile}` : "") +
+    (S.skippedBytes && !S.viewingPast ? ` · first ${Math.round(S.skippedBytes / 1048576)} MB of this session not loaded (max values cover the loaded part)` : "");
 }
 
 function niceTicks(lo, hi, step) { const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(v); return out; }
@@ -736,6 +744,7 @@ function radioKey(b) { const p = (b || "").split(":"); return p.length === 6 ? [
 function isLocal(b) { const f = parseInt((b || "00").slice(0, 2), 16); return (f & 2) !== 0; }
 function ago(t) { const a = S.lastT - t; return a < 2 ? "now" : a < 60 ? Math.round(a) + "s ago" : a < 3600 ? Math.round(a / 60) + "m ago" : Math.round(a / 3600) + "h ago"; }
 
+const KEEP_S = 15 * 60;   // table rows disappear once a source has been quiet this long
 const COLS = [
   ["kind", "Type"], ["label", "Name"], ["last", "Current", "r"], ["mean", "Mean", "r"], ["max", "Max", "r"],
   ["maker", "Maker / model"], ["id", "ID"], ["band", "Band · ch · width"],
@@ -754,7 +763,9 @@ function renderTable() {
     mean: "Power average over the session: µW/m² averaged linearly, then shown in dBm too (an average of dB values would read low).",
     max: "Strongest reading this session." };
   $("thead").innerHTML = COLS.map(([k, l, c]) => `<th class="${c || ""}" data-k="${k}"${tips[k] ? ` title="${tips[k]}"` : ""}>${l}${dbCols[k] ? ` <span style="font-weight:400;color:var(--text-muted)">dBm · µW/m²</span>` : ""}${S.sort.key === k ? (S.sort.dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("");
-  let rows = [...S.sources.values()].filter((s) => S.filter === "all" || s.kind === S.filter);
+  const all = [...S.sources.values()].filter((s) => S.filter === "all" || s.kind === S.filter);
+  let rows = all.filter((s) => now - s.lastT <= KEEP_S);   // hide sources not heard for 15 min
+  const hidden = all.length - rows.length;
   const val = (s, k) => {
     const o = dbCols[k] ? sOff(s) : 0;
     if (k === "mean") return meanDbm(s) + o;
@@ -794,7 +805,8 @@ function renderTable() {
       <td class="r num">${s.n.toLocaleString()}</td><td class="r num">${ago(s.lastT)}</td></tr>`;
     return S.selected === s.key ? row + `<tr class="detail"><td colspan="${COLS.length}"><div class="dwrap">${detailHTML(s)}</div></td></tr>` : row;
   }).join("");
-  $("more").textContent = total > 200 ? `Showing 200 of ${total} sources.` : "";
+  $("more").textContent = (total > 200 ? `Showing 200 of ${total} sources. ` : "") +
+    (hidden ? `${hidden} source${hidden > 1 ? "s" : ""} not heard in the last 15 min ${hidden > 1 ? "are" : "is"} hidden.` : "");
   const wrap = document.querySelector(".tablewrap"); wrap.style.setProperty("--ww", wrap.clientWidth + "px");
 }
 
@@ -951,13 +963,14 @@ function gnssSections(src) {
 
 function renderAux() {
   const card = $("auxcard"); if (!card) return;
-  const list = [...(S.aux || new Map()).values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label));
+  const list = [...(S.aux || new Map()).values()].filter((a) => S.lastT - a.lastT <= KEEP_S).sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label));
   card.style.display = list.length ? "" : "none";
   if (!list.length) return;
   $("aux").innerHTML = `<table><thead><tr><th>Reading</th><th class="r">Current</th><th class="r">Mean</th><th class="r">Max</th><th class="r">Min</th><th>Details</th><th class="r">Seen</th></tr></thead><tbody>` +
     list.map((a) => {
       const r = a.raw || {};
-      const extra = a.kind === "mag" ? `variation ±${fmt(r.variation_ut, 2)} µT · x ${fmt(r.x_ut, 1)} y ${fmt(r.y_ut, 1)} z ${fmt(r.z_ut, 1)} · ${r.rate_hz} Hz` : a.kind === "gnss_agc" ? `${r.freq_mhz} MHz` : "";
+      const extra = a.kind === "mag" ? `variation ±${fmt(r.variation_ut, 2)} µT · x ${fmt(r.x_ut, 1)} y ${fmt(r.y_ut, 1)} z ${fmt(r.z_ut, 1)} · ${r.rate_hz} Hz` : a.kind === "gnss_agc" ? `${r.freq_mhz} MHz`
+        : a.kind === "wifi_busy" ? `${r.freq_mhz ?? "?"} MHz · busy ${r.busy_ms ?? "?"} of ${r.window_ms ?? "?"} ms listened, over ${r.span_s ?? "?"} s` : "";
       return `<tr><td class="name" title="${esc(a.note || "")}">${esc(a.label)}</td><td class="r num">${fmt(a.last, 2)} ${a.unit}</td><td class="r num">${fmt(a.sum / a.n, 2)}</td><td class="r num">${fmt(a.max, 2)}</td>` +
         `<td class="r num">${fmt(a.min, 2)}</td><td class="num muted">${extra}</td><td class="r num">${ago(a.lastT)}</td></tr>`;
     }).join("") + "</tbody></table>";

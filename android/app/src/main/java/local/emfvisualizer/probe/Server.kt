@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.RandomAccessFile
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -81,6 +82,33 @@ class Server(private val ctx: Context, private val port: Int = 8765) {
         out.write(head.toByteArray()); out.write(body); out.flush()
     }
 
+    /**
+     * Streams a log in 64 KB pieces (an all-night session reaches 150 MB+, which crashed the app when
+     * read into memory). With `tail`, sends only the last that-many bytes, starting at a line boundary,
+     * and reports what was skipped in X-Log-Skipped-Bytes.
+     */
+    private fun sendLog(out: OutputStream, f: File, tail: Long?) {
+        RandomAccessFile(f, "r").use { raf ->
+            val len = raf.length()
+            var start = 0L
+            if (tail != null && tail in 1 until len) {
+                start = len - tail
+                raf.seek(start)
+                while (start < len) { val c = raf.read(); start++; if (c < 0 || c == '\n'.code) break }
+            }
+            val n = len - start
+            out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nContent-Length: $n\r\n" +
+                "X-Log-Skipped-Bytes: $start\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").toByteArray())
+            raf.seek(start)
+            val buf = ByteArray(65536); var left = n
+            while (left > 0) {
+                val k = raf.read(buf, 0, minOf(buf.size.toLong(), left).toInt()); if (k < 0) break
+                out.write(buf, 0, k); left -= k
+            }
+            out.flush()
+        }
+    }
+
     private fun json(out: OutputStream, o: Any) = respond(out, "200 OK", "application/json", o.toString().toByteArray())
 
     private fun bodyJson(r: Req): JSONObject? = runCatching { JSONObject(String(r.body)) }.getOrNull()
@@ -119,7 +147,7 @@ class Server(private val ctx: Context, private val port: Int = 8765) {
                     val name = r.query["name"] ?: Hub.logFile.name
                     val f = File(Hub.logsDir, name)
                     if ("/" in name || !name.endsWith(".ndjson") || !f.exists()) respond(out, "404 Not Found", "text/plain", "not found".toByteArray())
-                    else respond(out, "200 OK", "application/x-ndjson", f.readBytes())
+                    else sendLog(out, f, r.query["tail"]?.toLongOrNull())
                 }
                 r.method == "GET" -> {
                     val rel = if (r.path == "/") "index.html" else r.path.removePrefix("/")
