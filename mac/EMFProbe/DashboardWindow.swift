@@ -62,6 +62,13 @@ final class DashboardWindow: NSObject, NSWindowDelegate, WKUIDelegate, WKScriptM
         decisionHandler(.allow)
     }
 
+    // Links with target="_blank" (the safety-standard sources) open in the default browser.
+    func webView(_ v: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction,
+                 windowFeatures f: WKWindowFeatures) -> WKWebView? {
+        if let u = a.request.url { NSWorkspace.shared.open(u) }
+        return nil
+    }
+
     // "Open file…" in the page.
     func webView(_ v: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo,
                  completionHandler: @escaping ([URL]?) -> Void) {

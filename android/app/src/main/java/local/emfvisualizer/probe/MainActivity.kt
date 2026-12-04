@@ -19,6 +19,17 @@ import android.widget.Toast
 /** Asks for permissions, starts the recording service, and shows the same dashboard as the Mac in a WebView. */
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private var root: android.view.View? = null
+
+    /** Colours the strips behind the status and gesture bars like the page, with readable bar icons. */
+    private fun applyTheme(dark: Boolean) {
+        val bg = if (dark) 0xFF121211.toInt() else 0xFFF4F3F0.toInt()
+        root?.setBackgroundColor(bg); web.setBackgroundColor(bg); window.decorView.setBackgroundColor(bg)
+        if (Build.VERSION.SDK_INT >= 30) {
+            val light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
+        }
+    }
     private val ui = Handler(Looper.getMainLooper())
 
     private fun needed(): Array<String> {
@@ -36,6 +47,12 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.webViewClient = object : WebViewClient() {
+            // Links to other sites (the safety-standard sources) open in the phone's browser, not over the dashboard.
+            override fun shouldOverrideUrlLoading(v: WebView, req: android.webkit.WebResourceRequest): Boolean {
+                if (req.url.host == "127.0.0.1") return false
+                try { startActivity(Intent(Intent.ACTION_VIEW, req.url)) } catch (_: Exception) {}
+                return true
+            }
             override fun onReceivedError(v: WebView, req: android.webkit.WebResourceRequest, err: android.webkit.WebResourceError) {
                 if (req.isForMainFrame) ui.postDelayed({ v.reload() }, 700)   // server not up yet
             }
@@ -45,6 +62,7 @@ class MainActivity : Activity() {
         window.decorView.setBackgroundColor(0xFF121211.toInt())
         // targetSdk 35 draws edge to edge on Android 15+: keep the page clear of the status bar, cutout and gesture bar.
         val root = android.widget.FrameLayout(this)
+        this.root = root
         root.setBackgroundColor(0xFF121211.toInt())
         root.addView(web)
         if (Build.VERSION.SDK_INT >= 30) root.setOnApplyWindowInsetsListener { v, insets ->
@@ -87,6 +105,7 @@ class MainActivity : Activity() {
                 "ok"
             } catch (e: Exception) { "failed: ${e.message}" }
         }
+        @JavascriptInterface fun theme(dark: Boolean) { ui.post { applyTheme(dark) } }
         @JavascriptInterface fun stop() { startService(Intent(this@MainActivity, ProbeService::class.java).setAction(ProbeService.STOP)) }
     }
 }
