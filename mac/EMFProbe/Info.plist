@@ -2,31 +2,31 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleIdentifier</key>
-	<string>local.emfvisualizer.probe</string>
-	<key>CFBundleName</key>
-	<string>EMFProbe</string>
 	<key>CFBundleDisplayName</key>
 	<string>EMF Probe</string>
 	<key>CFBundleExecutable</key>
 	<string>EMFProbe</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.emfvisualizer.probe</string>
+	<key>CFBundleName</key>
+	<string>EMFProbe</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
-	<key>CFBundleVersion</key>
-	<string>1</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.1</string>
+	<string>0.4.0</string>
+	<key>CFBundleVersion</key>
+	<string>2</string>
+	<key>EMFHome</key>
+	<string></string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>EMF Probe measures the signal strength of nearby Bluetooth devices.</string>
 	<key>NSLocationUsageDescription</key>
 	<string>macOS only reveals Wi-Fi network names and hardware IDs (BSSID) to apps with Location access. EMF Probe uses this to tell networks apart; it never reads your coordinates.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>macOS only reveals Wi-Fi network names and hardware IDs (BSSID) to apps with Location access. EMF Probe uses this to tell networks apart; it never reads your coordinates.</string>
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>EMF Probe measures the signal strength of nearby Bluetooth devices.</string>
-	<key>EMFHome</key>
-	<string></string>
 </dict>
 </plist>
