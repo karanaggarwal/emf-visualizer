@@ -102,8 +102,19 @@ object Hub {
     fun ranked(): List<Latest> {
         val now = System.currentTimeMillis()
         latest.entries.removeIf { now - it.value.t > 900_000 }   // forget sources quiet for 15 min
-        return latest.values.filter { it.kind != "wifi_link" && now - it.t <= (stale[it.kind] ?: 10_000L) }
+        // One router radio often advertises several networks (main, guest, mesh backhaul): same channel, same
+        // scan, readings within 1 dB. That is one signal, so count it once and show a named network if there is one.
+        val fresh = latest.values.filter { it.kind != "wifi_link" && now - it.t <= (stale[it.kind] ?: 10_000L) }
             .sortedByDescending { uwm2(it.dbm, it.freq) }
+        val out = ArrayList<Latest>(); val groups = HashMap<String, MutableList<Int>>()
+        for (l in fresh) {
+            if (l.kind != "wifi") { out += l; continue }
+            val k = "${l.band}|${l.freq}|${l.t / 500}"
+            val i = groups[k]?.firstOrNull { Math.abs(out[it].dbm - l.dbm) <= 1 }
+            if (i != null) { if (out[i].label == "(hidden)" && l.label != "(hidden)") out[i] = l.copy(dbm = out[i].dbm); continue }
+            groups.getOrPut(k) { mutableListOf() } += out.size; out += l
+        }
+        return out
     }
 
     fun emit(o: JSONObject) {

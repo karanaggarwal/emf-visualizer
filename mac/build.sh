@@ -8,7 +8,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
-FRAMEWORKS=(-framework Cocoa -framework CoreWLAN -framework CoreBluetooth -framework CoreLocation -framework IOBluetooth -framework Network)
+FRAMEWORKS=(-framework Cocoa -framework CoreWLAN -framework CoreBluetooth -framework CoreLocation -framework IOBluetooth -framework Network -framework WebKit)
 
 if [ "${1:-}" != "--dist" ]; then
   APP="$HERE/build/EMFProbe.app"

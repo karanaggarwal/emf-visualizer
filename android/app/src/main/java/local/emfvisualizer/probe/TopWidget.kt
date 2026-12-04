@@ -46,7 +46,7 @@ class TopWidget : AppWidgetProvider() {
             if (r.isEmpty()) v.setTextViewText(R.id.total, "")
             else {
                 val mw = r.sumOf { Math.pow(10.0, it.dbm / 10) }
-                v.setTextViewText(R.id.total, "total ${dbm(10 * Math.log10(mw))} · ${uw(r.sumOf { Hub.uwm2(it.dbm, it.freq) })}")
+                v.setTextViewText(R.id.total, "total ${uw(r.sumOf { Hub.uwm2(it.dbm, it.freq) })} · ${dbm(10 * Math.log10(mw))}")
             }
             for (i in names.indices) {
                 val s = r.getOrNull(i)

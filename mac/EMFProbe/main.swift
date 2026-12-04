@@ -74,8 +74,26 @@ final class Hub {
         latest = latest.filter { t - $0.value.t < 900 }   // forget sources quiet for 15 min (BLE addresses rotate)
         let all = Array(latest.values)
         lock.unlock()
-        return all.filter { $0.kind != "wifi_link" && t - $0.t <= (Hub.stale[$0.kind] ?? 10) }
-                  .sorted { uwm2($0.dbm, $0.freq) > uwm2($1.dbm, $1.freq) }
+        let fresh = all.filter { $0.kind != "wifi_link" && t - $0.t <= (Hub.stale[$0.kind] ?? 10) }
+            .sorted { a, b in
+                let ua = uwm2(a.dbm, a.freq), ub = uwm2(b.dbm, b.freq)
+                return ua != ub ? ua > ub : (a.label == "(hidden)" ? 1 : 0) < (b.label == "(hidden)" ? 1 : 0)
+            }
+        // One router radio often advertises several networks (main, guest, mesh backhaul): same channel, same
+        // scan, readings within 1 dB. That is one signal, so count it once and show a named network if there is one.
+        var out: [Latest] = [], groups: [String: [Int]] = [:]
+        for l in fresh {
+            guard l.kind == "wifi" else { out.append(l); continue }
+            let k = "\(l.band ?? "")|\(l.freq)|\(Int(l.t * 2))"
+            if let i = groups[k]?.first(where: { abs(out[$0].dbm - l.dbm) <= 1 }) {
+                if out[i].label == "(hidden)" && l.label != "(hidden)" {
+                    out[i] = Latest(kind: l.kind, label: l.label, band: l.band, dbm: out[i].dbm, freq: l.freq, t: l.t)
+                }
+                continue
+            }
+            groups[k, default: []].append(out.count); out.append(l)
+        }
+        return out
     }
 
     /// Record one sample: tag with time/device/position, append to log, push to clients.
@@ -667,6 +685,7 @@ struct Request {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let widget = SideWidget()
+    let dash = DashboardWindow()
     let server = Server()
     let wifi = WiFiCollector()
     let ble = BLECollector()
@@ -682,19 +701,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = "📡"
         let menu = NSMenu()
-        menu.addItem(withTitle: "Open Dashboard", action: #selector(openDash), keyEquivalent: "d").target = self
+        menu.addItem(withTitle: "Open EMF Visualizer", action: #selector(openDash), keyEquivalent: "d").target = self
+        menu.addItem(withTitle: "Open in Browser", action: #selector(openInBrowser), keyEquivalent: "b").target = self
         menu.addItem(withTitle: "Show Logs Folder", action: #selector(openLogs), keyEquivalent: "l").target = self
-        menu.addItem(withTitle: "Show Side Widget", action: #selector(toggleWidget), keyEquivalent: "w").target = self
+        menu.addItem(withTitle: "Show Side Widget", action: #selector(toggleWidget), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit EMFProbe", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.delegate = self
         item.menu = menu
         if UserDefaults.standard.object(forKey: "sideWidget") as? Bool ?? true { widget.show() }
 
+        NSApp.mainMenu = buildMainMenu(target: self)
         if !CommandLine.arguments.contains("--no-browser") { openDash() }
     }
 
-    @objc func openDash() { NSWorkspace.shared.open(URL(string: "http://127.0.0.1:\(PORT)/")!) }
+    @objc func openDash() { dash.show() }
+    @objc func openInBrowser() { NSWorkspace.shared.open(dash.url) }
+    @objc func reloadDash() { dash.reload() }
+    // Clicking the Dock icon (or opening the app again from Finder) brings the window back.
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool { openDash(); return false }
     @objc func openLogs() { NSWorkspace.shared.open(Hub.shared.logsDir) }
     @objc func toggleWidget() { widget.toggle() }
     func menuNeedsUpdate(_ m: NSMenu) { m.item(withTitle: "Show Side Widget")?.state = widget.isShown ? .on : .off }

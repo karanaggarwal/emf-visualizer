@@ -43,9 +43,9 @@
             android:layout_marginStart="10dp"
             android:gravity="end"
             android:orientation="vertical">
-            <TextView android:id="@+id/dbm1" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:fontFeatureSettings="tnum" android:textColor="#FFF4F3F0" android:textSize="14sp" />
             <TextView android:id="@+id/uw1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum" android:textColor="#FFF4F3F0" android:textSize="14sp" />
+            <TextView android:id="@+id/dbm1" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:fontFeatureSettings="tnum" android:textColor="#B3F4F3F0" android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
@@ -73,9 +73,9 @@
             android:layout_marginStart="10dp"
             android:gravity="end"
             android:orientation="vertical">
-            <TextView android:id="@+id/dbm2" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:fontFeatureSettings="tnum" android:textColor="#FFF4F3F0" android:textSize="14sp" />
             <TextView android:id="@+id/uw2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum" android:textColor="#FFF4F3F0" android:textSize="14sp" />
+            <TextView android:id="@+id/dbm2" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:fontFeatureSettings="tnum" android:textColor="#B3F4F3F0" android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
@@ -103,9 +103,9 @@
             android:layout_marginStart="10dp"
             android:gravity="end"
             android:orientation="vertical">
-            <TextView android:id="@+id/dbm3" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:fontFeatureSettings="tnum" android:textColor="#FFF4F3F0" android:textSize="14sp" />
             <TextView android:id="@+id/uw3" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum" android:textColor="#FFF4F3F0" android:textSize="14sp" />
+            <TextView android:id="@+id/dbm3" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:fontFeatureSettings="tnum" android:textColor="#B3F4F3F0" android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
@@ -133,9 +133,9 @@
             android:layout_marginStart="10dp"
             android:gravity="end"
             android:orientation="vertical">
-            <TextView android:id="@+id/dbm4" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:fontFeatureSettings="tnum" android:textColor="#FFF4F3F0" android:textSize="14sp" />
             <TextView android:id="@+id/uw4" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum" android:textColor="#FFF4F3F0" android:textSize="14sp" />
+            <TextView android:id="@+id/dbm4" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:fontFeatureSettings="tnum" android:textColor="#B3F4F3F0" android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
@@ -163,9 +163,9 @@
             android:layout_marginStart="10dp"
             android:gravity="end"
             android:orientation="vertical">
-            <TextView android:id="@+id/dbm5" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:fontFeatureSettings="tnum" android:textColor="#FFF4F3F0" android:textSize="14sp" />
             <TextView android:id="@+id/uw5" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum" android:textColor="#FFF4F3F0" android:textSize="14sp" />
+            <TextView android:id="@+id/dbm5" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:fontFeatureSettings="tnum" android:textColor="#B3F4F3F0" android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>

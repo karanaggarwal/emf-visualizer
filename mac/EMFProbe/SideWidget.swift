@@ -30,7 +30,7 @@ final class SideWidget: NSObject {
     private var panel: NSPanel?
     private var timer: Timer?
     private let total = SideWidget.text(11, .regular, .secondaryLabelColor, mono: true)
-    private var rows: [(name: NSTextField, detail: NSTextField, dbm: NSTextField, uw: NSTextField)] = []
+    private var rows: [(name: NSTextField, detail: NSTextField, main: NSTextField, sub: NSTextField)] = []
 
     var isShown: Bool { panel?.isVisible ?? false }
     func toggle() { isShown ? hide() : show() }
@@ -53,7 +53,7 @@ final class SideWidget: NSObject {
         UserDefaults.standard.set(false, forKey: "sideWidget")
     }
 
-    @objc private func openDash() { NSWorkspace.shared.open(URL(string: "http://127.0.0.1:\(PORT)/")!) }
+    @objc private func openDash() { (NSApp.delegate as? AppDelegate)?.openDash() }
 
     private static func text(_ size: CGFloat, _ weight: NSFont.Weight, _ color: NSColor, mono: Bool = false) -> NSTextField {
         let t = NSTextField(labelWithString: "")
@@ -137,17 +137,17 @@ final class SideWidget: NSObject {
         let r = Hub.shared.ranked()
         let totUw = r.reduce(0) { $0 + uwm2($1.dbm, $1.freq) }
         let totMw = r.reduce(0) { $0 + pow(10, $1.dbm / 10) }
-        total.stringValue = r.isEmpty ? "" : "total \(fmtDbm(10 * log10(totMw))) · \(fmtUw(totUw))"
+        total.stringValue = r.isEmpty ? "" : "total \(fmtUw(totUw)) · \(fmtDbm(10 * log10(totMw)))"
         for (i, row) in rows.enumerated() {
             if i < r.count {
                 let s = r[i]
                 row.name.stringValue = s.label
                 row.detail.stringValue = "\(kindName(s.kind)) · \(s.band ?? "\(Int(s.freq)) MHz")"
-                row.dbm.stringValue = fmtDbm(s.dbm)
-                row.uw.stringValue = fmtUw(uwm2(s.dbm, s.freq))
+                row.main.stringValue = fmtUw(uwm2(s.dbm, s.freq))
+                row.sub.stringValue = fmtDbm(s.dbm)
             } else {
                 row.name.stringValue = i == 0 ? "Listening…" : ""
-                row.detail.stringValue = ""; row.dbm.stringValue = ""; row.uw.stringValue = ""
+                row.detail.stringValue = ""; row.main.stringValue = ""; row.sub.stringValue = ""
             }
         }
     }
