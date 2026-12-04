@@ -6,9 +6,14 @@ It measures **received signal strength (dBm) of signals the radios can decode**.
 
 ## Mac
 
+**Just want the app?** Download `EMFProbe-mac-*.zip` from [Releases](https://github.com/karanaggarwal/emf-visualizer/releases/latest), unzip it and move **EMFProbe.app** to Applications. It runs on Intel and Apple Silicon Macs with macOS 13 or newer. The app isn't signed with a paid Apple developer certificate, so macOS blocks the first launch: on macOS 14, right-click the app → **Open** → **Open**; on macOS 15 or newer, double-click it, then go to **System Settings → Privacy & Security** and click **Open Anyway**. The downloaded app keeps its logs in `~/Library/Application Support/EMF Probe/logs` (📡 menu → Show Logs Folder).
+
+To build it yourself:
+
 ```bash
-mac/build.sh                 # builds mac/build/EMFProbe.app
+mac/build.sh                 # developer build: mac/build/EMFProbe.app, uses ../web and ../logs
 open mac/build/EMFProbe.app  # starts collecting and opens http://127.0.0.1:8765
+mac/build.sh --dist          # shareable build: mac/dist/EMFProbe-mac-<version>.zip (universal, macOS 13+)
 ```
 
 - Grant **Bluetooth** and **Location** when asked. Location is only used because macOS hides Wi-Fi names and IDs (BSSID) without it; the app never reads coordinates.
@@ -16,7 +21,7 @@ open mac/build/EMFProbe.app  # starts collecting and opens http://127.0.0.1:8765
 - **Side widget:** a small always-on-top panel (top-right by default) lists the **five strongest sources right now**, each in dBm and µW/m², plus the total. It uses the same ranking as the dashboard's "Strongest source" card and reads the app's memory once a second, only while it's visible. Drag it anywhere (the spot is remembered); right-click it for Open Dashboard / Hide; toggle it from the 📡 menu.
 - Walk around with the laptop open; click the cell you're in on the **Position map** (or use arrow keys). Esc stops tagging.
 - Every sample is appended to `logs/session-YYYYMMDD-HHMMSS.ndjson`. Old sessions can be reopened from the dropdown, and **Export CSV** gives a spreadsheet-friendly copy.
-- Rebuilding re-signs the app ad hoc, so macOS may ask for the permissions again.
+- Rebuilding re-signs the app ad hoc, so macOS may ask for the permissions again. The developer and shareable builds share one app ID, so running one after the other moves the permissions too.
 - **Scan speed** (header): *Max* logs the connected network on every change (polled 10×/s; the driver updates ~1–3×/s) and Bluetooth LE up to 10×/s per device; *Normal* is 2/s and 1/s; *Battery saver* 1/s and one per 5 s. **Readings of all nearby Wi-Fi networks come from the macOS scan cache.** An app can trigger a full scan only about every 14 s (requests in between return the cache, and forcing a cache clear just gets "Resource busy"), but macOS also merges in results from its own background scans, so in practice the cache refreshes every ~2–9 s. The app checks every second, logs each refresh, and skips unchanged repeats. Bluetooth LE in practice arrives at up to ~1 reading/s per device, limited by how often devices advertise and how macOS delivers them.
 - **Sources table:** each source shows **Current, Mean and Max**, each in dBm and µW/m², sorted by current power (strongest first) until you click another column. Mean is a power average (µW/m² averaged, then also shown in dBm). Sources not heard for **15 minutes** drop out of the table and the Other sensors list. On a long live phone session the dashboard loads only the last 32 MB of the log (the header says so); open the file from the dropdown to see all of it.
 - **Units:** the header toggles between received power (dBm) and **estimated power density (µW/m²)**, the unit RF meters like the Safe and Sound Pro2 use. The estimate uses the far-field formula S = P · 4π / (G · λ²) per signal frequency; set the antenna gain in dBi (default 0 = ideal antenna; real laptop antennas are lossy, so the true field is usually higher). Treat it as ±10 dB. The "Where this sits" strip places the total on a log scale against the SBM-2015 building-biology guide and the ICNIRP 2020 public limit. CSV exports include a `uw_m2_est` column.

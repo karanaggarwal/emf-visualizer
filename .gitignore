@@ -7,6 +7,7 @@ android/build/
 android/app/build/
 android/*.apk
 mac/build/
+mac/dist/
 *.app/
 
 # Machine-specific

@@ -22,17 +22,27 @@ final class Hub {
     private var fh: FileHandle?
     private(set) var pos: [String: Any]?
     var status: [String: String] = ["location": "unknown", "bluetooth": "unknown", "wifi": "unknown"]
-    let home: URL
+    let home: URL      // folder that holds logs/
+    let webDir: URL    // where the dashboard is served from
+    var logsDir: URL { home.appendingPathComponent("logs") }
     let logURL: URL
     let started = Date()
 
     private init() {
-        if let env = ProcessInfo.processInfo.environment["EMF_HOME"] {
-            home = URL(fileURLWithPath: env)
-        } else if let h = Bundle.main.object(forInfoDictionaryKey: "EMFHome") as? String {
-            home = URL(fileURLWithPath: h)
+        // Developer build (mac/build.sh): EMFHome points at the project folder, so logs/ and web/ live
+        // there and dashboard edits show up on reload. Shared build (mac/build.sh --dist), or a project
+        // folder that doesn't exist on this Mac: the dashboard comes from inside the app and logs go to
+        // ~/Library/Application Support/EMF Probe/logs (no Documents-folder permission prompt).
+        let fm = FileManager.default
+        var dev: URL?
+        if let env = ProcessInfo.processInfo.environment["EMF_HOME"] { dev = URL(fileURLWithPath: env) }
+        else if let h = Bundle.main.object(forInfoDictionaryKey: "EMFHome") as? String, !h.isEmpty { dev = URL(fileURLWithPath: h) }
+        if let d = dev, fm.fileExists(atPath: d.appendingPathComponent("web/index.html").path) {
+            home = d
+            webDir = d.appendingPathComponent("web")
         } else {
-            home = Bundle.main.bundleURL.deletingLastPathComponent()
+            home = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("EMF Probe")
+            webDir = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("web")
         }
         let dir = home.appendingPathComponent("logs")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -596,7 +606,7 @@ final class Server {
             hub.setPos((obj?.isEmpty ?? true) ? nil : obj)
             json(c, ["ok": true])
         case ("GET", "/api/sessions"):
-            let dir = hub.home.appendingPathComponent("logs")
+            let dir = hub.logsDir
             let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])) ?? []
             let list = files.filter { $0.pathExtension == "ndjson" }.sorted { $0.lastPathComponent > $1.lastPathComponent }.map {
                 ["name": $0.lastPathComponent,
@@ -607,13 +617,13 @@ final class Server {
         case ("GET", "/api/log"):
             let name = (r.query["name"] ?? hub.logURL.lastPathComponent)
             guard !name.contains("/"), name.hasSuffix(".ndjson"),
-                  let d = try? Data(contentsOf: hub.home.appendingPathComponent("logs").appendingPathComponent(name)) else {
+                  let d = try? Data(contentsOf: hub.logsDir.appendingPathComponent(name)) else {
                 return respond(c, "404 Not Found", "text/plain", Data("not found".utf8))
             }
             respond(c, "200 OK", "application/x-ndjson", d)
         case ("GET", _):
             let rel = r.path == "/" ? "index.html" : String(r.path.dropFirst())
-            guard !rel.contains(".."), let d = try? Data(contentsOf: hub.home.appendingPathComponent("web").appendingPathComponent(rel)) else {
+            guard !rel.contains(".."), let d = try? Data(contentsOf: hub.webDir.appendingPathComponent(rel)) else {
                 return respond(c, "404 Not Found", "text/plain", Data("not found".utf8))
             }
             let ext = (rel as NSString).pathExtension
@@ -685,7 +695,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func openDash() { NSWorkspace.shared.open(URL(string: "http://127.0.0.1:\(PORT)/")!) }
-    @objc func openLogs() { NSWorkspace.shared.open(Hub.shared.home.appendingPathComponent("logs")) }
+    @objc func openLogs() { NSWorkspace.shared.open(Hub.shared.logsDir) }
     @objc func toggleWidget() { widget.toggle() }
     func menuNeedsUpdate(_ m: NSMenu) { m.item(withTitle: "Show Side Widget")?.state = widget.isShown ? .on : .off }
 }
