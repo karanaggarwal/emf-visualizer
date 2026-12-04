@@ -50,11 +50,35 @@ final class Hub {
 
     func now() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() / 1000 }
 
+    // Latest reading per source, so the side widget can rank sources without going through HTTP.
+    struct Latest { let kind: String; let label: String; let band: String?; let dbm: Double; let freq: Double; let t: Double }
+    private var latest: [String: Latest] = [:]
+    /// Seconds before a source stops counting as "now" (same values as the dashboard).
+    static let stale: [String: Double] = ["wifi": 30, "ble": 8, "bt_classic": 4, "wifi_link": 3, "cell": 25, "gnss": 10]
+
+    /// Fresh sources, strongest first by estimated power density. Same rule as the dashboard's
+    /// "Strongest source": the connected link is skipped because the scan already lists that network.
+    func ranked() -> [Latest] {
+        let t = now()
+        lock.lock()
+        latest = latest.filter { t - $0.value.t < 900 }   // forget sources quiet for 15 min (BLE addresses rotate)
+        let all = Array(latest.values)
+        lock.unlock()
+        return all.filter { $0.kind != "wifi_link" && t - $0.t <= (Hub.stale[$0.kind] ?? 10) }
+                  .sorted { uwm2($0.dbm, $0.freq) > uwm2($1.dbm, $1.freq) }
+    }
+
     /// Record one sample: tag with time/device/position, append to log, push to clients.
     func emit(_ sample: [String: Any]) {
         var s = sample
         s["t"] = now()
         s["device"] = "mac"
+        if let k = s["kind"] as? String, k != "meta", let id = s["id"] as? String, let d = (s["dbm"] as? NSNumber)?.doubleValue {
+            let f = (s["freq_mhz"] as? NSNumber)?.doubleValue ?? 0
+            let l = Latest(kind: k, label: (s["label"] as? String) ?? id, band: s["band"] as? String,
+                           dbm: d, freq: f > 0 ? f : 2440, t: s["t"] as? Double ?? now())
+            lock.lock(); latest[k + "|" + id] = l; lock.unlock()
+        }
         lock.lock()
         if let p = pos, s["kind"] as? String != "meta" { s["pos"] = p }
         lock.unlock()
@@ -631,7 +655,8 @@ struct Request {
 
 // MARK: - App shell (menu-bar item, no Dock icon)
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    let widget = SideWidget()
     let server = Server()
     let wifi = WiFiCollector()
     let ble = BLECollector()
@@ -649,15 +674,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: "Open Dashboard", action: #selector(openDash), keyEquivalent: "d").target = self
         menu.addItem(withTitle: "Show Logs Folder", action: #selector(openLogs), keyEquivalent: "l").target = self
+        menu.addItem(withTitle: "Show Side Widget", action: #selector(toggleWidget), keyEquivalent: "w").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit EMFProbe", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.delegate = self
         item.menu = menu
+        if UserDefaults.standard.object(forKey: "sideWidget") as? Bool ?? true { widget.show() }
 
         if !CommandLine.arguments.contains("--no-browser") { openDash() }
     }
 
     @objc func openDash() { NSWorkspace.shared.open(URL(string: "http://127.0.0.1:\(PORT)/")!) }
     @objc func openLogs() { NSWorkspace.shared.open(Hub.shared.home.appendingPathComponent("logs")) }
+    @objc func toggleWidget() { widget.toggle() }
+    func menuNeedsUpdate(_ m: NSMenu) { m.item(withTitle: "Show Side Widget")?.state = widget.isShown ? .on : .off }
 }
 
 let app = NSApplication.shared

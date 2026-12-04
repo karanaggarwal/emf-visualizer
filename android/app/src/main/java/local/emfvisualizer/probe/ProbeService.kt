@@ -59,6 +59,14 @@ class ProbeService : Service() {
         gnss = GnssCollector(this).also { it.start() }
         mag = MagCollector(this).also { it.start() }
         busy = BusyCollector(this).also { it.start() }
+        // Home-screen widget: refresh every 5 s, but only while the screen is on and a widget is placed.
+        Thread({
+            val pm = getSystemService(android.os.PowerManager::class.java)
+            while (running) {
+                if (pm.isInteractive) runCatching { TopWidget.render(this) }
+                Thread.sleep(5000)
+            }
+        }, "widget").start()
         return START_STICKY
     }
 
@@ -78,6 +86,7 @@ class ProbeService : Service() {
         listOf({ wifi?.stop() }, { ble?.stop() }, { cell?.stop() }, { gnss?.stop() }, { mag?.stop() }, { busy?.stop() }, { server?.stop() })
             .forEach { runCatching(it) }
         Hub.stop()
+        runCatching { TopWidget.render(this) }   // shows "Not recording"
         super.onDestroy()
     }
 }

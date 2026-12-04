@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">EMF Probe</string>
+    <string name="widget_label">EMF: strongest now</string>
+    <string name="widget_description">The five strongest radio sources around you right now, in dBm and µW/m².</string>
 </resources>

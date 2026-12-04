@@ -12,7 +12,8 @@ open mac/build/EMFProbe.app  # starts collecting and opens http://127.0.0.1:8765
 ```
 
 - Grant **Bluetooth** and **Location** when asked. Location is only used because macOS hides Wi-Fi names and IDs (BSSID) without it; the app never reads coordinates.
-- A 📡 item appears in the menu bar: Open Dashboard / Show Logs Folder / Quit.
+- A 📡 item appears in the menu bar: Open Dashboard / Show Logs Folder / Show Side Widget / Quit.
+- **Side widget:** a small always-on-top panel (top-right by default) lists the **five strongest sources right now**, each in dBm and µW/m², plus the total. It uses the same ranking as the dashboard's "Strongest source" card and reads the app's memory once a second, only while it's visible. Drag it anywhere (the spot is remembered); right-click it for Open Dashboard / Hide; toggle it from the 📡 menu.
 - Walk around with the laptop open; click the cell you're in on the **Position map** (or use arrow keys). Esc stops tagging.
 - Every sample is appended to `logs/session-YYYYMMDD-HHMMSS.ndjson`. Old sessions can be reopened from the dropdown, and **Export CSV** gives a spreadsheet-friendly copy.
 - Rebuilding re-signs the app ad hoc, so macOS may ask for the permissions again.
@@ -40,6 +41,7 @@ android/build.sh   # builds android/EMFProbe.apk; installs and starts it if a ph
 - Needs a phone on Android 10 or newer. Turn on **Developer options → USB debugging**, plug it in, accept the "Allow USB debugging" prompt on the phone, then run the script. Without a cable, copy `android/EMFProbe.apk` to the phone and open it (allow "install unknown apps").
 - On first launch allow **Location** (Android hides Wi-Fi/BLE scan results and cell info without it; coordinates are never stored), **Nearby devices** (Bluetooth / Wi-Fi), **Phone** (cell bandwidth) and **Notifications** (the "recording" notification that keeps logging alive with the screen off; it has a Stop button).
 - The app shows the same dashboard as the Mac, full screen. Tap position-map cells as you walk.
+- **Home-screen widget:** long-press the home screen → **Widgets** → **EMF Probe** → **EMF: strongest now** (4×3). It shows the five strongest sources right now (dBm and µW/m²) and the total, refreshed every 5 s while the screen is on and the app is recording. Tap it to open the app.
 - **Turn off Developer options → "Wi-Fi scan throttling"**. Otherwise Android allows only 4 Wi-Fi scans per 2 minutes, and the app spreads them out to one every 30 s; the Wi-Fi pill says so.
 - Logs go to `/sdcard/Android/data/local.emfvisualizer.probe/files/logs/`. Copy them to the Mac with `adb pull /sdcard/Android/data/local.emfvisualizer.probe/files/logs/ logs/android/` and open them with **Open file…**. While the phone is plugged in, the script also forwards its live dashboard to http://127.0.0.1:8766 on the Mac. Export CSV saves into the phone's Downloads.
 
