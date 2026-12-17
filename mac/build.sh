@@ -43,3 +43,6 @@ rm -rf "$TMP"
 codesign --force --sign - "$APP"
 ditto -c -k --keepParent "$APP" "$OUT/EMFProbe-mac-$VERSION.zip"
 echo "Built $OUT/EMFProbe-mac-$VERSION.zip ($(lipo -archs "$APP/Contents/MacOS/EMFProbe"), macOS 13+)"
+
+# Drag-to-install disk image: the app next to a shortcut to /Applications.
+"$HERE/make_dmg.sh" "$APP" "$OUT/EMFProbe-mac-$VERSION.dmg"
